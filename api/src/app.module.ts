@@ -10,6 +10,13 @@ import { PrismaModule } from './database/prisma.module.js';
 import { HealthModule } from './health/health.module.js';
 import { LoggerMiddleware } from './common/middleware/logger.middleware.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { StreetsModule } from './modules/streets/streets.module.js';
+import { ScheduleModule } from './modules/schedule/schedule.module.js';
+import { PickupsModule } from './modules/pickups/pickups.module.js';
+import { PublicModule } from './modules/public/public.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 
 @Module({
   imports: [
@@ -29,6 +36,13 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
     IdempotencyModule.forRoot({ allowInMemoryStorage: true }),
     PrismaModule,
     HealthModule,
+    AuthModule,
+    StreetsModule,
+    ScheduleModule,
+    PickupsModule,
+    PublicModule,
+    ReportsModule,
+    NotificationsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
