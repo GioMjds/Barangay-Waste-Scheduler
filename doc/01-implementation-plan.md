@@ -138,15 +138,17 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 - [ ] Implement as pure functions with no system clock reads; see tests pass.
 - [ ] Commit: `feat: add schedule date logic`
 
-## Task 4: Sign-in and barangay scoping
+## Task 4: Sign-in and barangay scoping ✅
 
 **Files:** `apps/api/src/auth/*`, `apps/api/test/auth.e2e-spec.ts`
 
 **Produces:** `POST /auth/login {email, password}` returns `{ accessToken }` and sets it as an httpOnly, SameSite=Lax cookie (Secure in production); `POST /auth/logout`; `GET /auth/me`; `JwtAuthGuard` (accepts cookie or bearer); `@Roles(...)`; `@CurrentUser(): { id, barangayId, role }`. Set `trust proxy` for the one reverse proxy so rate limits see the client IP.
 
-- [ ] Test: correct login 201; wrong password and unknown email give the same 401; a collector on an official-only route gets 403.
-- [ ] Implement with bcrypt hashes and a 12-hour JWT. Limit login attempts with `@nestjs/throttler`.
-- [ ] Commit: `feat: add staff sign-in`
+- [x] Test: correct login 201; wrong password and unknown email give the same 401; a collector on an official-only route gets 403.
+- [x] Implement with bcrypt hashes and a 12-hour JWT. Limit login attempts with `@nestjs/throttler`.
+- [x] Commit: `feat: add staff sign-in`
+
+**Implementation detail:** Auth code under `api/src/modules/auth/`. Uses `@nestjs/passport` + `passport-jwt` for cookie + bearer token extraction. `JwtStrategy` verifies tokens and loads `{id, barangayId, role}` from DB on each protected request. `JwtAuthGuard` with `@Public()` metadata on login/logout. `RolesGuard` enforces `@Roles('OFFICIAL')` / `@Roles('COLLECTOR')`. `@CurrentUser()` decorator reads `request.user`. Login throttled at 10 attempts/15min via `@Throttle`. Env: `JWT_SECRET` (min 32 chars), `NODE_ENV` controls cookie `secure` flag. Barangay scoping: all staff queries use `@CurrentUser().barangayId` to return 404 for cross-barangay access.
 
 ## Task 5: Streets, rules and generation
 

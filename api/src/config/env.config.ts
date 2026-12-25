@@ -1,6 +1,9 @@
 import z from 'zod';
 
 export const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'production', 'test'])
+    .default('development'),
   DATABASE_URL: z.url(),
   DATABASE_URL_POOLED: z.url(),
   NEON_BRANCH: z.string().min(1),
@@ -12,6 +15,8 @@ export const envSchema = z.object({
   AWS_ENDPOINT_URL_S3: z.url(),
   AWS_REGION: z.string().min(1),
   NEON_FUNCTION_HOST_SUFFIX: z.string().min(1),
+  JWT_SECRET: z.string().min(32),
+  CORS_ORIGIN: z.url(),
 });
 
 export type Env = z.infer<typeof envSchema>;
