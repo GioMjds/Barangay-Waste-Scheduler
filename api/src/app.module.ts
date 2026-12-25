@@ -18,6 +18,7 @@ import { PickupsModule } from './modules/pickups/pickups.module.js';
 import { PublicModule } from './modules/public/public.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { RulesModule } from './modules/rules/rules.module.js';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     PublicModule,
     ReportsModule,
     NotificationsModule,
+    RulesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

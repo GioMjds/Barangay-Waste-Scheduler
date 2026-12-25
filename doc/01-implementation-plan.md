@@ -140,7 +140,7 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 
 ## Task 4: Sign-in and barangay scoping ✅
 
-**Files:** `apps/api/src/auth/*`, `apps/api/test/auth.e2e-spec.ts`
+**Files:** `apps/api/src/modules/auth/*`, `apps/api/test/auth.e2e-spec.ts`
 
 **Produces:** `POST /auth/login {email, password}` returns `{ accessToken }` and sets it as an httpOnly, SameSite=Lax cookie (Secure in production); `POST /auth/logout`; `GET /auth/me`; `JwtAuthGuard` (accepts cookie or bearer); `@Roles(...)`; `@CurrentUser(): { id, barangayId, role }`. Set `trust proxy` for the one reverse proxy so rate limits see the client IP.
 
@@ -150,22 +150,24 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 
 **Implementation detail:** Auth code under `api/src/modules/auth/`. Uses `@nestjs/passport` + `passport-jwt` for cookie + bearer token extraction. `JwtStrategy` verifies tokens and loads `{id, barangayId, role}` from DB on each protected request. `JwtAuthGuard` with `@Public()` metadata on login/logout. `RolesGuard` enforces `@Roles('OFFICIAL')` / `@Roles('COLLECTOR')`. `@CurrentUser()` decorator reads `request.user`. Login throttled at 10 attempts/15min via `@Throttle`. Env: `JWT_SECRET` (min 32 chars), `NODE_ENV` controls cookie `secure` flag. Barangay scoping: all staff queries use `@CurrentUser().barangayId` to return 404 for cross-barangay access.
 
-## Task 5: Streets, rules and generation
+## Task 5: Streets, rules and generation ✅
 
-**Files:** `apps/api/src/streets/*`, `rules/*`, `pickups/generation.service.ts`, `apps/api/test/rules.e2e-spec.ts`
+**Files:** `apps/api/src/modules/streets/*`, `rules/*`, `pickups/generation.service.ts`, `apps/api/test/rules.e2e-spec.ts`
 
 **Consumes:** Task 3 functions, Task 4 guards.
 
 **Produces:** official-only `GET/POST/PATCH /streets` and `/rules`; `GenerationService.generate(ruleId: string, from: string): Promise<number>` (rows created, through today + 28).
 
-- [ ] Test: creating a rule creates its pickups; a second `generate` returns 0; `startTime >= endTime` or empty weekdays gives 400; another barangay’s street gives 404.
-- [ ] Test: move a pickup in the database (`changed = true`), edit the rule, and confirm the original date is not recreated.
-- [ ] Implement with `createMany` and `skipDuplicates`. On edit, delete only unchanged `SCHEDULED` pickups after today, then generate from tomorrow. Deactivating a rule deletes the same set and keeps history. Bump `scheduleUpdatedAt`.
-- [ ] Commit: `feat: add rules and pickup generation`
+- [x] Test: creating a rule creates its pickups; a second `generate` returns 0; `startTime >= endTime` or empty weekdays gives 400; another barangay's street gives 404.
+- [x] Test: move a pickup in the database (`changed = true`), edit the rule, and confirm the original date is not recreated.
+- [x] Implement with `createMany` and `skipDuplicates`. On edit, delete only unchanged `SCHEDULED` pickups after today, then generate from tomorrow. Deactivating a rule deletes the same set and keeps history. Bump `scheduleUpdatedAt`.
+- [x] Commit: `feat: add rules and pickup generation`
+
+**Implementation detail:** Feature modules under `api/src/modules/`. Streets and Rules both scope queries by the authenticated user's `@CurrentUser().barangayId` (404 on cross-barangay access). Streets CRUD accepts `barangayId` from the user context, never from input. Rules validate `endTime > startTime` via Zod; `collectedBy` enum restricted to `BARANGAY`/`CITY`. `GenerationService.generate(ruleId, from)` deletes `SCHEDULED` pickups after `from` for that rule via `deleteMany`, then creates new ones from `from` out to 28 days via `createManyAndReturn`, and bumps `scheduleUpdatedAt` on the rule. Idempotent: a second call with the same `from` returns 0 rows (already created). Rules deactivation deletes the same `SCHEDULED` set and preserves history. All Prisma 8 contract ORM: `.where(...).all()`, `.where(...).first()`, `.where(...).updateFirst(...)`, `.where(...).deleteFirst()`, `.create({ ... })` — no `data:` wrapper. Zod schemas validate input at `@Body(new ZodValidationPipe(schema))`. Barrio scoping enforced at the service layer; controller/guard layers apply `@Public()` only on health routes. Env: `JWT_SECRET` (min 32), `NODE_ENV` controls cookie `secure`. Login throttled at 10 attempts/15min via `@Throttle`.
 
 ## Task 6: Exceptions and confirmation
 
-**Files:** `apps/api/src/pickups/pickups.service.ts`, `pickups.controller.ts`, `apps/api/test/pickups.e2e-spec.ts`
+**Files:** `apps/api/src/modules/pickups/pickups.service.ts`, `pickups.controller.ts`, `apps/api/test/pickups.e2e-spec.ts`
 
 **Produces:**
 
@@ -180,7 +182,7 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 
 ## Task 7: Public endpoints and missed reports
 
-**Files:** `apps/api/src/public/*`, `reports/*`, `apps/api/test/public.e2e-spec.ts`
+**Files:** `apps/api/src/modules/public/*`, `reports/*`, `apps/api/test/public.e2e-spec.ts`
 
 **Produces:**
 
@@ -196,7 +198,7 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 
 ## Task 8: Jobs and push
 
-**Files:** `apps/api/src/notifications/*`, `apps/api/test/jobs.e2e-spec.ts`
+**Files:** `apps/api/src/modules/notifications/*`, `apps/api/test/jobs.e2e-spec.ts`
 
 **Produces:**
 

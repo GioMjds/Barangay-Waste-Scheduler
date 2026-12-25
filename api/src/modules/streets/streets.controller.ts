@@ -1,7 +1,54 @@
-import { Controller } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  HttpCode,
+  HttpStatus,
+  Query,
+} from '@nestjs/common';
 import { StreetsService } from './streets.service.js';
+import {
+  type CreateStreetInput,
+  type UpdateStreetInput,
+  StreetResponse,
+  streetResponseSchema,
+} from './streets.schema.js';
 
 @Controller('streets')
 export class StreetsController {
-  constructor(private readonly streetsService: StreetsService) {}
+  constructor(private readonly streets: StreetsService) {}
+
+  @Get()
+  async findAll(
+    @Query('barangayId') barangayId?: number,
+  ): Promise<StreetResponse[]> {
+    return this.streets.findAll(barangayId);
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  async create(
+    @Body({ schema: streetResponseSchema }) body: CreateStreetInput,
+  ): Promise<StreetResponse> {
+    return this.streets.create(body);
+  }
+
+  @Patch(':id')
+  @HttpCode(HttpStatus.OK)
+  async update(
+    @Param('id') id: string,
+    @Body({ schema: streetResponseSchema }) body: UpdateStreetInput,
+  ): Promise<StreetResponse> {
+    return this.streets.update(Number(id), body);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.OK)
+  async remove(@Param('id') id: string): Promise<void> {
+    return this.streets.remove(Number(id));
+  }
 }
