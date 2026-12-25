@@ -82,10 +82,10 @@ Keep `prisma` and `@prisma/client` on major version 7. Validate requests with zo
 
 **Produces:** `GET /health` returns `{ status: 'ok', db: 'up' }`. API on port 3001, web on 3000.
 
-- [ ] Scaffold both apps (`nest new`, `create-vite`) and add PostgreSQL with `app` and `app_test` databases.
-- [ ] Test that `/health` returns 200 with that body; see it fail.
-- [ ] Implement it with a Prisma `SELECT 1`; see it pass.
-- [ ] Commit: `chore: scaffold workspace`
+- [x] Scaffold both apps (`nest new`, `create-vite`) and add PostgreSQL with `app` and `app_test` databases.
+- [x] Test that `/health` returns 200 with that body; see it fail.
+- [x] Implement it with a Prisma `SELECT 1`; see it pass.
+- [x] Commit: `chore: scaffold workspace`
 
 ## Task 2: Schema and seed
 
@@ -105,9 +105,9 @@ Keep `prisma` and `@prisma/client` on major version 7. Validate requests with zo
 | PushSubscription | userId, endpoint (unique), p256dh, auth                                                                                                  |
 | Notification     | userId, pickupId, kind REMINDER or UNCONFIRMED; unique across all three                                                                  |
 
-- [ ] Test that seeding twice leaves one demo city, two barangays, and in each a primary official, a backup official and a collector.
-- [ ] Write the schema and an idempotent seed. Add a raw SQL partial unique index: one `OPEN` report per pickup.
-- [ ] Commit: `feat: add data model and seed`
+- [x] Test that seeding twice leaves one demo city, two barangays, and in each a primary official, a backup official and a collector.
+- [x] Write the schema and an idempotent seed. Add a raw SQL partial unique index: one `OPEN` report per pickup.
+- [x] Commit: `feat: add data model and seed`
 
 ## Task 3: Schedule logic
 
