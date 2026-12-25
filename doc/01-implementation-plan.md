@@ -1,0 +1,238 @@
+# Barangay Waste Scheduler: Phase 1 Implementation Plan
+
+Ready for review · 25 December 2026
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task by task.
+
+**Goal:** Barangays generate pickups from repeating rules and record what happened; residents see the next pickup without an account.
+
+**Architecture:** A NestJS API owns all rules, data and jobs, under the `/api` prefix. A Vite React single-page app is its client, served on the same origin (Vite proxy in development, reverse proxy in production). Web sign-in uses an httpOnly cookie set by the API; a later Expo app can send the same token as a bearer header.
+
+**Tech stack:** pnpm workspaces, TypeScript, NestJS 12 (ESM), Prisma 7, PostgreSQL (Docker), Vite, React with React Compiler, Tailwind CSS, Vitest, Playwright. Commit the lockfile.
+
+**Spec:** [Barangay Waste Scheduler: Design](https://claude.ai/artifact/6uiGbCuT53PzFhTkApKR2U)
+
+**Not in this plan:** the route library (phase 2 plan) and the Expo mobile app.
+
+## Global constraints
+
+- Project root: `D:\dev\barangay-waste-scheduler`.
+- All schedule times are `Asia/Manila` (UTC+8, no daylight saving). Dates are `YYYY-MM-DD`; times are `HH:mm`.
+- Every staff query is limited to the signed-in user’s barangay. Another barangay’s record returns 404.
+- Residents have no accounts and we store no personal data about them.
+- Roles: `OFFICIAL`, `COLLECTOR`. Users are created by the seed script.
+- Waste types: `BIODEGRADABLE`, `RECYCLABLE`, `RESIDUAL`, `SPECIAL`. Collected by: `BARANGAY`, `CITY`.
+- Pickup status: `SCHEDULED`, `COLLECTED`, `MISSED`, `CANCELLED`, `UNCONFIRMED`.
+- Demo barangays show a visible “Demo data” label.
+
+**Values decided in this plan (change them if wrong):** pickups generated 28 days ahead; reminder at 18:00 the day before to the primary official; unconfirmed 2 hours after the window ends, alerting the backup official; missed reports accepted from window start until 48 hours later, at most 5 per hour per IP.
+
+## Review focus
+
+1. Server runs in UTC near Manila midnight: “today” is still the Manila date (Tasks 3, 7).
+2. Editing a rule after a pickup was moved must not recreate the original date (Task 5).
+3. Moving a pickup onto a date already taken for that street and waste type returns 409 (Task 6).
+4. A dead push subscription is removed and other sends continue (Task 8).
+5. A street with no rules shows “No schedule yet”, not an error (Tasks 7, 9).
+
+## File structure
+
+```
+apps/api/prisma/        schema.prisma, seed.ts
+apps/api/src/
+  schedule/             pure date logic, no database
+  auth/                 login, JWT, role and barangay guards
+  streets/ rules/       CRUD
+  pickups/              generation, exceptions, confirmation
+  public/               resident endpoints and reports
+  reports/              official report handling
+  notifications/        jobs, push subscriptions, sender
+apps/web/src/
+  main.tsx, router.tsx
+  pages/                resident and staff screens
+  lib/                  api client, auth
+  sw.ts                 service worker
+apps/web/e2e/           acceptance test
+docker-compose.yml
+```
+
+Every task follows the same cycle: write the test, see it fail, implement, see it pass, commit. Run API tests with `pnpm --filter api test` and HTTP tests with `pnpm --filter api test:e2e`, both against a separate test database.
+
+## Packages
+
+Node: 22.22.3+, 24.15+ or 26+.
+
+```powershell
+# web
+pnpm create vite apps/web --template react-compiler-ts
+pnpm --filter web add react-router @tanstack/react-query zod
+pnpm --filter web add -D tailwindcss @tailwindcss/vite vite-plugin-pwa workbox-precaching workbox-window @playwright/test
+
+# api
+pnpm dlx @nestjs/cli@latest new apps/api   # choose ESM and pnpm
+pnpm --filter api add @nestjs/config @nestjs/jwt @nestjs/schedule @nestjs/throttler cookie-parser bcryptjs web-push zod @prisma/client@7 @prisma/adapter-pg
+pnpm --filter api add -D prisma@7 dotenv @types/cookie-parser @types/web-push
+```
+
+Keep `prisma` and `@prisma/client` on major version 7. Validate requests with zod through Nest’s `StandardSchemaValidationPipe`. Use `vite-plugin-pwa` 1.3.0 or later for Vite 8.
+
+## Task 1: Workspace and database
+
+**Files:** `pnpm-workspace.yaml`, `docker-compose.yml`, `apps/api`, `apps/web`, `.env.example`, `apps/api/test/health.e2e-spec.ts`
+
+**Produces:** `GET /health` returns `{ status: 'ok', db: 'up' }`. API on port 3001, web on 3000.
+
+- [ ] Scaffold both apps (`nest new`, `create-vite`) and add PostgreSQL with `app` and `app_test` databases.
+- [ ] Test that `/health` returns 200 with that body; see it fail.
+- [ ] Implement it with a Prisma `SELECT 1`; see it pass.
+- [ ] Commit: `chore: scaffold workspace`
+
+## Task 2: Schema and seed
+
+**Files:** `apps/api/prisma/schema.prisma`, `seed.ts`, `apps/api/test/seed.e2e-spec.ts`
+
+**Produces** these models:
+
+| Model            | Key fields                                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| City             | name                                                                                                                                     |
+| Barangay         | cityId, name, isDemo, primaryUserId, backupUserId, scheduleUpdatedAt                                                                     |
+| User             | barangayId, email (unique), passwordHash, role                                                                                           |
+| Street           | barangayId, name                                                                                                                         |
+| ScheduleRule     | streetId, wasteType, weekdays Int\[\] (0 = Sunday), startTime, endTime, collectedBy, active                                              |
+| Pickup           | ruleId, streetId, wasteType, collectedBy, originalDate, date, startTime, endTime, status, reason, changed; unique (ruleId, originalDate) |
+| MissedReport     | pickupId, note, status OPEN or RESOLVED, createdAt                                                                                       |
+| PushSubscription | userId, endpoint (unique), p256dh, auth                                                                                                  |
+| Notification     | userId, pickupId, kind REMINDER or UNCONFIRMED; unique across all three                                                                  |
+
+- [ ] Test that seeding twice leaves one demo city, two barangays, and in each a primary official, a backup official and a collector.
+- [ ] Write the schema and an idempotent seed. Add a raw SQL partial unique index: one `OPEN` report per pickup.
+- [ ] Commit: `feat: add data model and seed`
+
+## Task 3: Schedule logic
+
+**Files:** `apps/api/src/schedule/schedule.ts`, `schedule.spec.ts`
+
+**Produces:**
+
+- `todayInManila(now: Date): string`
+- `addDays(date: string, days: number): string`
+- `pickupDates(weekdays: number[], from: string, to: string): string[]` (inclusive)
+- `manilaInstant(date: string, time: string): Date`
+- `confirmDeadline(date: string, endTime: string): Date`
+
+* [ ] Write these tests:
+
+```ts
+expect(pickupDates([2, 5], "2027-01-04", "2027-01-12")).toEqual([
+  "2027-01-05",
+  "2027-01-08",
+  "2027-01-12",
+]);
+expect(todayInManila(new Date("2027-01-04T16:30:00Z"))).toBe("2027-01-05");
+expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
+  "2027-01-05T03:00:00.000Z",
+);
+```
+
+- [ ] Implement as pure functions with no system clock reads; see tests pass.
+- [ ] Commit: `feat: add schedule date logic`
+
+## Task 4: Sign-in and barangay scoping
+
+**Files:** `apps/api/src/auth/*`, `apps/api/test/auth.e2e-spec.ts`
+
+**Produces:** `POST /auth/login {email, password}` returns `{ accessToken }` and sets it as an httpOnly, SameSite=Lax cookie (Secure in production); `POST /auth/logout`; `GET /auth/me`; `JwtAuthGuard` (accepts cookie or bearer); `@Roles(...)`; `@CurrentUser(): { id, barangayId, role }`. Set `trust proxy` for the one reverse proxy so rate limits see the client IP.
+
+- [ ] Test: correct login 201; wrong password and unknown email give the same 401; a collector on an official-only route gets 403.
+- [ ] Implement with bcrypt hashes and a 12-hour JWT. Limit login attempts with `@nestjs/throttler`.
+- [ ] Commit: `feat: add staff sign-in`
+
+## Task 5: Streets, rules and generation
+
+**Files:** `apps/api/src/streets/*`, `rules/*`, `pickups/generation.service.ts`, `apps/api/test/rules.e2e-spec.ts`
+
+**Consumes:** Task 3 functions, Task 4 guards.
+
+**Produces:** official-only `GET/POST/PATCH /streets` and `/rules`; `GenerationService.generate(ruleId: string, from: string): Promise<number>` (rows created, through today + 28).
+
+- [ ] Test: creating a rule creates its pickups; a second `generate` returns 0; `startTime >= endTime` or empty weekdays gives 400; another barangay’s street gives 404.
+- [ ] Test: move a pickup in the database (`changed = true`), edit the rule, and confirm the original date is not recreated.
+- [ ] Implement with `createMany` and `skipDuplicates`. On edit, delete only unchanged `SCHEDULED` pickups after today, then generate from tomorrow. Deactivating a rule deletes the same set and keeps history. Bump `scheduleUpdatedAt`.
+- [ ] Commit: `feat: add rules and pickup generation`
+
+## Task 6: Exceptions and confirmation
+
+**Files:** `apps/api/src/pickups/pickups.service.ts`, `pickups.controller.ts`, `apps/api/test/pickups.e2e-spec.ts`
+
+**Produces:**
+
+- `GET /pickups?from&to&status`
+- `POST /pickups/exceptions {pickupIds, action: 'MOVE' | 'CANCEL', newDate?, reason}` (official, all or nothing)
+- `PATCH /pickups/:id/status {status: 'COLLECTED' | 'MISSED'}`
+
+* [ ] Test: missing reason 400; moving keeps `originalDate` and sets `changed`; a clash on street, waste type and date gives 409 and changes nothing.
+* [ ] Test: confirming a future or cancelled pickup gives 409; a collector can set `SCHEDULED` or `UNCONFIRMED` pickups; only an official can correct `COLLECTED` and `MISSED`.
+* [ ] Implement in one transaction. Only `SCHEDULED` pickups can be moved or cancelled; new dates cannot be in the past. Bump `scheduleUpdatedAt`.
+* [ ] Commit: `feat: add exceptions and confirmation`
+
+## Task 7: Public endpoints and missed reports
+
+**Files:** `apps/api/src/public/*`, `reports/*`, `apps/api/test/public.e2e-spec.ts`
+
+**Produces:**
+
+- `GET /public/barangays`, `GET /public/barangays/:id/streets`
+- `GET /public/streets/:id/pickups` returns `{ street, barangay, isDemo, updatedAt, pickups[] }`, next 6 from the Manila date, cancelled ones included with reason
+- `POST /public/pickups/:id/reports {note?}` (note up to 300 characters)
+- `GET /reports`, `PATCH /reports/:id/resolve` (official)
+
+* [ ] Test: street without rules returns `pickups: []`; at `16:30Z` the list starts on the next Manila date.
+* [ ] Test: report before window start or after 48 hours gives 422; second open report 409; sixth in an hour 429.
+* [ ] Implement with an injected clock. A report never changes pickup status by itself.
+* [ ] Commit: `feat: add public schedule and reports`
+
+## Task 8: Jobs and push
+
+**Files:** `apps/api/src/notifications/*`, `apps/api/test/jobs.e2e-spec.ts`
+
+**Produces:**
+
+- `runGeneration(now)` at 00:15, `runReminders(now)` at 18:00, `runUnconfirmed(now)` every 15 minutes, all Manila time
+- `POST /push/subscriptions {endpoint, keys: {p256dh, auth}}`
+- `PushSender.send(sub, {title, body, url}): Promise<'ok' | 'gone'>`
+
+* [ ] Test with a fake sender: running reminders twice sends once; an ignored pickup becomes `UNCONFIRMED` after the deadline and only the backup is alerted.
+* [ ] Test: a `gone` subscription is deleted and the next one still receives; a thrown error on one send does not stop the job.
+* [ ] Implement with `@nestjs/schedule` and `web-push` (VAPID keys from environment). Insert the Notification row before sending, so delivery is at most once; the overdue list covers failures.
+* [ ] Commit: `feat: add reminders and unconfirmed alerts`
+
+## Task 9: Resident pages
+
+**Files:** `apps/web/vite.config.ts`, `src/router.tsx`, `src/pages/Home.tsx`, `src/pages/Street.tsx`, `src/lib/api.ts`, `src/index.css`, `e2e/resident.spec.ts`
+
+**Consumes:** Task 7 endpoints.
+
+- [ ] Playwright test: choose barangay and street, see next date, window, waste type and “last updated”; an empty street shows “No schedule yet”; demo data is labelled.
+- [ ] Configure Vite with `react()`, `babel({ presets: [reactCompilerPreset()] })`, `tailwindcss()` and a `/api` proxy to port 3001. Add `@import "tailwindcss";` to `index.css`.
+- [ ] Implement mobile first with React Router and TanStack Query. Do not persist schedule data offline.
+- [ ] Commit: `feat: add resident schedule pages`
+
+## Task 10: Staff pages
+
+**Files:** `apps/web/src/pages/Login.tsx`, `pages/staff/Today.tsx`, `pages/staff/Rules.tsx`, `pages/staff/Reports.tsx`, `lib/auth.tsx`, `e2e/staff.spec.ts`
+
+**Consumes:** Tasks 4 to 7.
+
+- [ ] Playwright test: official signs in, creates a rule, moves one pickup with a reason; collector confirms today’s pickup and cannot open rules.
+- [ ] Implement protected routes from `GET /auth/me`. Never store the token in `localStorage`. The API still enforces every role. `/staff` lists unconfirmed pickups first, then today’s.
+- [ ] Commit: `feat: add staff pages`
+
+## Task 11: Install, push and acceptance
+
+**Files:** `apps/web/vite.config.ts`, `src/sw.ts`, `src/pages/staff/Notifications.tsx`, `e2e/acceptance.spec.ts`, `README.md`
+
+- [ ] Acceptance test: create a rule and an exception, check the resident sees the correct next date, then run `runUnconfirmed` with a later clock and see the pickup marked unconfirmed. Trigger it through a test-only command, never a public endpoint.
+- [ ] Configure vite-plugin-pwa (injectManifest, with the manifest), handle push in sw.ts, and add an “Enable reminders” button. Explain that iPhones need the app installed first.
+- [ ] Manually verify one push on a real phone over HTTPS.
+- [ ] Write setup steps for Windows in the README and commit: `feat: add PWA reminders`
