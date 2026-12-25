@@ -127,7 +127,8 @@ From `doc/01-implementation-plan.md`; implement and test against these:
 
 - **Time:** all schedule times are `Asia/Manila`. Dates are `YYYY-MM-DD`,
   times `HH:mm`. Pure date logic (no DB, no system clock reads) in
-  `api/src/schedule/` — `todayInManila`, `addDays`, `pickupDates`,
+  `api/src/common/utils/schedule.ts` (Task 3 shared helper, see
+  `doc/02-task-3-schedule-guide.md`) — `todayInManila`, `addDays`, `pickupDates`,
   `manilaInstant`, `confirmDeadline`. Careful near Manila midnight when the
   server runs in UTC.
 - **Generation:** pickups are generated 28 days ahead, idempotently

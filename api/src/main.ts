@@ -56,7 +56,10 @@ async function bootstrap() {
   app.use(helmet());
   app.use(cookieParser());
 
-  const port = config.get<number>('PORT', 4000);
+  const port = config.get<number>(
+    'PORT',
+    parseInt(process.env.PORT ?? '3000', 10),
+  );
   await app.listen(port);
 
   const logger = new Logger('Bootstrap');

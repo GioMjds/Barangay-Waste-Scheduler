@@ -1,7 +1,11 @@
 # AGENTS.md
 
 Scope: `api/src/config/` - environment configuration. Single file:
-`env.schema.ts` (Zod schema + `validateEnv` + inferred `Env` type).
+`env.config.ts` (`envSchema` + `validateEnv` + inferred `Env` type).
+Note: `PORT`, `CORS_ORIGIN`, and `TRUST_PROXY` are **not** in the schema yet
+(`main.ts` falls back to 4000 for `PORT` and reads `TRUST_PROXY` from
+`process.env` pre-bootstrap) — add each to `envSchema` in the change that
+needs it.
 
 ## Rules
 

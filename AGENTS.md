@@ -11,24 +11,39 @@ Implemented-vs-planned status and known issues:
 
 ## Reality check — read this first
 
-- **Only the scaffold exists:** health endpoints, global plumbing, and the
-  Phase 1 Prisma contract. Auth, streets/rules, pickups, public endpoints,
-  jobs/push, resident/staff pages, and PWA are **planned, not built**. Never
-  describe or assume them as working; check `ARCHITECTURE.md#implementation-status`.
+- **Only the scaffold exists:** health endpoints, global plumbing, the
+  Phase 1 Prisma contract, and **empty feature stubs** in
+  `api/src/modules/<feature>/` (module/controller/service triads, registered
+  in `app.module.ts`, with no routes or logic). Auth, streets/rules, pickups,
+  public endpoints, jobs/push, resident/staff pages, and PWA are **planned,
+  not built**. Never describe or assume them as working; check
+  `ARCHITECTURE.md#implementation-status`. Task 3's pure schedule helpers live
+  in `api/src/common/utils/schedule.ts` (see
+  `doc/02-task-3-schedule-guide.md`) — shared pure logic, **not** a feature
+  module: there is no `modules/schedule/` (its stub triad was deleted).
 - **Code wins over the plan.** The plan says pnpm workspaces, `apps/api` +
   `apps/web`, Prisma 7, Docker Postgres, `env.schema.ts`. The repo uses two
   Bun projects (`api/`, `web/`), Prisma 8 contract-first, Neon Postgres, and
   `api/src/config/env.config.ts`. Follow the code and the folder you are in.
-- **Nested `api/**/AGENTS.md`files are partly stale** (they reference`JwtAuthGuard`registration,`AdminModule`, `modules/*`, `env.schema.ts`
-  defaults that do not exist here). Their *rules* (DI, envelopes, Prisma
-  access) still hold; their *facts\* must be verified against the code.
-  `api/AGENTS.md` remains the NestJS reference for this API.
+- **Nested `api/**/AGENTS.md` facts must be verified against the code.**
+  The files governing bootstrap, modules, common, config, guards, decorators,
+  and health were corrected to match the code (no registered `JwtAuthGuard`
+  or `PermissionsGuard`, no `AdminModule`/`CatalogModule`/etc.,
+  `env.config.ts` not `env.schema.ts`). Remaining placeholder-only folders —
+  `src/integrations/`, `src/common/{pagination,schemas,swagger,types}/`
+  contain only an `AGENTS.md` and no code — are future guidance, not current
+  layout; `src/shared/` does not exist. Their *rules* (DI, envelopes, Prisma
+  access) still hold. `api/AGENTS.md` remains the NestJS reference.
 
 ## Layout
 
 ```folder
 api/    NestJS 12, ESM, Bun. src/main.ts (bootstrap), src/app.module.ts (root
         module), src/health/, src/database/, src/common/, src/config/,
+        src/modules/<feature>/ (auth, streets, pickups, public, reports,
+        notifications — empty triad stubs; shared pure helpers live in common/
+        utils/, e.g. common/utils/schedule.ts; single-feature helpers colocate
+        in the owning module),
         prisma/contract.prisma (source of truth), test/ (e2e)
 web/    Vite 8 + React 19 (React Compiler) + Tailwind 4. src/app/ (router),
         src/pages/ (HomePage scaffold, NotFound), src/features/health/,
@@ -113,8 +128,10 @@ Full list in [ARCHITECTURE.md](ARCHITECTURE.md#domain-rules-phase-1-target-behav
 and `doc/01-implementation-plan.md`. The load-bearing ones:
 
 - All schedule times `Asia/Manila`; dates `YYYY-MM-DD`, times `HH:mm`. Pure
-  date logic only (`api/src/schedule/`, planned) — no DB, no clock reads.
-  Beware UTC servers near Manila midnight.
+  date logic only (`api/src/common/utils/schedule.ts`, Task 3) — no DB,
+  no clock reads (callers pass `now`). Beware UTC servers near Manila
+  midnight: `todayInManila` converts the instant, everything else is
+  timezone-free calendar-date math.
 - Every staff query scoped to the user's barangay; other barangay → `404`
   (existence hidden). Residents: no accounts, no personal data stored.
 - Generation 28 days ahead, idempotent; manual moves (`changed`,

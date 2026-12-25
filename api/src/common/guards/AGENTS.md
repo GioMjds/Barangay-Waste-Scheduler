@@ -2,6 +2,12 @@
 
 Scope: `api/src/common/guards/` - authentication/authorization guards.
 
+**Current reality:** the only file, `permissions.guard.ts`, is empty. No
+guard is registered anywhere except `ThrottlerGuard` in `app.module.ts`.
+Auth (JWT strategy + guard + `@Roles`/`@CurrentUser`) is Task 4 and belongs
+in `modules/auth/` per feature-module discipline; a guard earns a place here
+only when it is genuinely cross-module.
+
 ## Rules
 
 - Guards decide allow/deny only: return boolean (or the `super.canActivate`
@@ -19,14 +25,14 @@ Scope: `api/src/common/guards/` - authentication/authorization guards.
 
 ## Gotchas
 
-- Registering `JwtAuthGuard` today breaks the app: with no `'jwt'` Passport
-  strategy registered, every non-public route fails authentication. Wire it
-  only in the same change that adds the strategy/module - never as a
-  preparatory step.
-- Adding a guard file wires nothing: register globally (`APP_GUARD`) or apply
-  with `@UseGuards`.
-- `@Public()` affects `JwtAuthGuard` (once wired in M2) and
-  `PermissionsGuard`; it does not disable throttling
+- Registering an auth guard today breaks the app: no `'jwt'` Passport
+  strategy exists, so every non-public route would fail authentication. Wire
+  guard + strategy + registration only in the same change (Task 4) - never
+  as a preparatory step.
+- Adding a guard file wires nothing: register globally (`APP_GUARD` in
+  `app.module.ts`) or apply with `@UseGuards`.
+- `@Public()` will affect the future auth guard once Task 4 wires it; it
+  does not disable throttling
   (`@Throttle`/`@SkipThrottle` from `@nestjs/throttler` control that, and the
   global `ThrottlerGuard` runs regardless).
 

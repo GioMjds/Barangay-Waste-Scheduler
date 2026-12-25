@@ -10,7 +10,7 @@ Scope: api/src/health/ - Terminus health endpoints (/health/live and /health/rea
 ## Rules
 
 - Do not move health endpoints into a feature module. They are registered in src/app.module.ts and wired in src/main.ts; the /health/ready check is the only place the app validates DB connectivity on startup.
-- If you add a new health check (e.g. Redis, S3), register it in the DatabaseHealthIndicator options in src/main.ts � not in a module provider.
+- If you add a new health check (e.g. Redis, S3), wire it in health.controller.ts (indicators are provided by health.module.ts; main.ts only excludes the prefix); provide the indicator in health.module.ts like DatabaseHealthIndicator.
 - Keep /health/live side-effect free. It must respond 200 regardless of any downstream dependency state.
 
 ## Gotchas
