@@ -1,0 +1,181 @@
+// use prisma-8
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+enum Role {
+  @@type("pg/text@1")
+  OFFICIAL = "OFFICIAL"
+  COLLECTOR = "COLLECTOR"
+}
+
+enum WasteType {
+  @@type("pg/text@1")
+  BIODEGRADABLE = "BIODEGRADABLE"
+  RECYCLABLE = "RECYCLABLE"
+  RESIDUAL = "RESIDUAL"
+  SPECIAL = "SPECIAL"
+}
+
+enum CollectedBy {
+  @@type("pg/text@1")
+  BARANGAY = "BARANGAY"
+  CITY = "CITY"
+}
+
+enum PickupStatus {
+  @@type("pg/text@1")
+  SCHEDULED = "SCHEDULED"
+  COLLECTED = "COLLECTED"
+  MISSED = "MISSED"
+  CANCELLED = "CANCELLED"
+  UNCONFIRMED = "UNCONFIRMED"
+}
+
+enum ReportStatus {
+  @@type("pg/text@1")
+  OPEN = "OPEN"
+  RESOLVED = "RESOLVED"
+}
+
+enum NotificationKind {
+  @@type("pg/text@1")
+  REMINDER = "REMINDER"
+  UNCONFIRMED = "UNCONFIRMED"
+}
+
+model City {
+  id        Int                @id @default(autoincrement())
+  name      String
+  barangays Barangay[]
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+}
+
+model Barangay {
+  id                Int                @id @default(autoincrement())
+  name              String
+  isDemo            Boolean            @default(false)
+  cityId            Int
+  city              City               @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  primaryUserId     Int?               @unique
+  primaryUser       User?              @relation("PrimaryUser", fields: [primaryUserId], references: [id], onDelete: Restrict)
+  backupUserId      Int?               @unique
+  backupUser        User?              @relation("BackupUser", fields: [backupUserId], references: [id], onDelete: Restrict)
+  scheduleUpdatedAt DateTime           @default(now()) @onCreate(now())
+  users             User[]             @relation("BarangayUsers")
+  streets           Street[]
+  createdAt         temporal.CreatedAt
+  updatedAt         temporal.UpdatedAt
+
+  @@unique([cityId, name])
+}
+
+model User {
+  id                Int                @id @default(autoincrement())
+  email             String             @unique
+  passwordHash      String
+  role              Role
+  barangayId        Int
+  barangay          Barangay           @relation("BarangayUsers", fields: [barangayId], references: [id], onDelete: Restrict)
+  primaryFor        Barangay?          @relation("PrimaryUser")
+  backupFor         Barangay?          @relation("BackupUser")
+  pushSubscriptions PushSubscription[]
+  notifications     Notification[]
+  createdAt         temporal.CreatedAt
+  updatedAt         temporal.UpdatedAt
+}
+
+model Street {
+  id         Int                @id @default(autoincrement())
+  name       String
+  barangayId Int
+  barangay   Barangay           @relation(fields: [barangayId], references: [id], onDelete: Restrict)
+  rules      ScheduleRule[]
+  pickups    Pickup[]
+  createdAt  temporal.CreatedAt
+  updatedAt  temporal.UpdatedAt
+
+  @@unique([barangayId, name])
+}
+
+model ScheduleRule {
+  id          Int                @id @default(autoincrement())
+  streetId    Int
+  street      Street             @relation(fields: [streetId], references: [id], onDelete: Restrict)
+  wasteType   WasteType
+  weekdays    Int[]
+  startTime   Time
+  endTime     Time
+  collectedBy CollectedBy
+  active      Boolean            @default(true)
+  pickups     Pickup[]
+  createdAt   temporal.CreatedAt
+  updatedAt   temporal.UpdatedAt
+
+  @@check(expression: sql`cardinality(weekdays) > 0 AND weekdays <@ ARRAY[0, 1, 2, 3, 4, 5, 6]::integer[]`, name: "schedule_rules_weekdays_valid")
+  @@check(expression: sql`"startTime" < "endTime"`, name: "schedule_rules_window_valid")
+}
+
+model Pickup {
+  id            Int                @id @default(autoincrement())
+  ruleId        Int
+  rule          ScheduleRule       @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  streetId      Int
+  street        Street             @relation(fields: [streetId], references: [id], onDelete: Restrict)
+  wasteType     WasteType
+  collectedBy   CollectedBy
+  originalDate  Date
+  date          Date
+  startTime     Time
+  endTime       Time
+  status        PickupStatus       @default(SCHEDULED)
+  reason        String?
+  changed       Boolean            @default(false)
+  missedReports MissedReport[]
+  notifications Notification[]
+  createdAt     temporal.CreatedAt
+  updatedAt     temporal.UpdatedAt
+
+  @@unique([ruleId, originalDate])
+  @@index([streetId, date])
+  @@index([status, date])
+}
+
+model MissedReport {
+  id        Int                @id @default(autoincrement())
+  pickupId  Int
+  pickup    Pickup             @relation(fields: [pickupId], references: [id], onDelete: Restrict)
+  note      String?
+  status    ReportStatus       @default(OPEN)
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+
+  @@index([pickupId], where: sql`status = 'OPEN'`, unique: true, name: "missed_reports_one_open_per_pickup")
+  @@check(expression: sql`note IS NULL OR char_length(note) <= 300`, name: "missed_reports_note_length")
+}
+
+model PushSubscription {
+  id        Int                @id @default(autoincrement())
+  userId    Int
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String             @unique
+  p256dh    String
+  auth      String
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+}
+
+model Notification {
+  id        Int                @id @default(autoincrement())
+  userId    Int
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pickupId  Int
+  pickup    Pickup             @relation(fields: [pickupId], references: [id], onDelete: Restrict)
+  kind      NotificationKind
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+
+  @@unique([userId, pickupId, kind])
+}

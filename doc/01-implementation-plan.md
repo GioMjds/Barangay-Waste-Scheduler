@@ -37,7 +37,7 @@ Ready for review · 25 December 2026
 
 ## File structure
 
-```
+```folder
 apps/api/prisma/        schema.prisma, seed.ts
 apps/api/src/
   schedule/             pure date logic, no database

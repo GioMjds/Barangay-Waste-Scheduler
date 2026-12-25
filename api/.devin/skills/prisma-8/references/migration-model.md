@@ -50,7 +50,13 @@ Manage refs with:
 pnpm prisma migration ref set <name> <hash-or-ref>
 pnpm prisma migration ref list
 pnpm prisma migration ref delete <name>
+pnpm prisma migration ref invariant add <ref> <id>...
+pnpm prisma migration ref invariant delete <ref> <id>...
 ```
+
+A ref's `invariants` are the data changes a database must have had to reach its contract: each id is the `invariantId` of a `dataTransform` in a migration, and a deploy to the ref takes a route that runs the ones the database has not had. Record one with `migration ref invariant add`; do not type it into the JSON. `add` refuses an id no migration provides with `MIGRATION.UNKNOWN_INVARIANT`: run the `migration.ts` that has the `dataTransform` with `node` first, which writes the id into its `migration.json`, when no database has applied that migration; running it changes the migration's hash, so for a migration a database has applied, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run `migration new --from <ref> --name <name>`, add the `dataTransform` to the `migration.ts` it writes, run that file with `node`, and run `add` again. A deploy to the ref ends at the ref's contract, so a migration from there to another contract (what `migration new` writes when the emitted contract has moved on) is not on its route, and the deploy refuses with `MIGRATION.NO_INVARIANT_PATH`. `migration ref invariant delete` stops a ref requiring an id; a refused deploy is not a reason to use it, because the deploy is refusing to reach the contract without that data change. Every command writes the ids sorted.
+
+`migration ref set <a> <b>` with `<b>` another ref promotes: `<a>` takes `<b>`'s contract and the ids of both refs, keeps its own policies, and prints the ids it added. Given a hash or a migration instead, it keeps `<a>`'s ids as they are.
 
 A ref's `policies` are read and written with `migration ref policy show`, `set` and `delete`; `references/migrations.md` § *Policies* says what each does.
 
@@ -70,7 +76,7 @@ A ref's `policies` are read and written with `migration ref policy show`, `set` 
 
 `migration plan` resolves its origin in exactly this order:
 
-1. Explicit `--from <ref-name | hash | hash-prefix | migration-dir | migration-dir^ | @empty>` — `@empty` names the empty database deliberately. The reserved forms `@db` and `@contract` exist in the shared ref grammar but do not resolve here: `migration plan` is offline, so `@db` (the live contract signature) has nothing to read, and `@contract` needs a contract hash the plan resolver does not pass. Use them with `db migrate --show` / `migration status`, not with `plan`.
+1. Explicit `--from <ref-name | hash | hash-prefix | migration-dir | migration-dir^ | @empty>` — `@empty` names the empty database deliberately. The reserved forms `@db` and `@contract` exist in the shared ref grammar but do not resolve here: `migration plan` is offline, so `@db` (the live contract signature) has nothing to read, and `@contract` needs a contract hash the plan resolver does not pass. Use them with `db migrate --dry-run` / `migration status`, not with `plan`.
 2. No `--from` → the `db` ref (`migrations/app/refs/db.json`).
 3. No `db` ref → **greenfield: the plan starts from the empty database.** On an empty graph the human output adds a muted notice beneath the summary — `No db ref set — planning from an empty database. Run db init, db update, or db sign if a database already exists.` — and the JSON document carries `fromDefaulted: true`, so this case is distinguishable from an explicit `--from @empty`.
 
@@ -78,7 +84,7 @@ It is **offline** — it never consults a database, never reads a signature (whi
 
 When the origin came from the `db` ref by default and that node **already has an outgoing migration**, the plan still succeeds but warns: planning from there forks the graph. Pass `--from` to name the origin deliberately if that is what you want.
 
-**`migration new` picks its origin the same way, with one difference.** With `--from <hash-or-prefix>` it uses that migration's `to` hash. Without `--from`: the `db` ref (which must be a graph node), else greenfield on an empty graph, else `MIGRATION.PLAN_ORIGIN_UNKNOWN`. The difference: on an empty graph that has a `db` ref, `migration plan` writes the baseline (auto-baseline above) while `migration new` refuses with `MIGRATION.HASH_NOT_IN_GRAPH` and tells you to run `migration plan` first. Neither command ever chains from "the newest migration on disk" — there is no such node.
+**`migration new` picks its origin the same way, with one difference.** With `--from <hash-or-prefix>` it uses that migration's `to` hash. Without `--from`: the `db` ref (which must be a graph node: when it is not, both commands refuse with `MIGRATION.HASH_NOT_IN_GRAPH` and print the same command from the end of the migration graph (`--from <migration-dir>`), which goes to the emitted contract, then `db update` when the ref is at another contract; see `references/migrations.md` § *Dev → ship transition*), else greenfield on an empty graph, else `MIGRATION.PLAN_ORIGIN_UNKNOWN`. The difference: on an empty graph that has a `db` ref, `migration plan` writes the baseline (auto-baseline above) while `migration new` refuses with `MIGRATION.HASH_NOT_IN_GRAPH` and tells you to run `migration plan` first. Neither command ever chains from "the newest migration on disk" — there is no such node.
 
 The human output names the resolved origin on its `from:` line. **`from: (baseline)` means the origin resolved to nothing — the plan starts from an empty database** and will contain a create for every object in the contract.
 
@@ -117,7 +123,7 @@ Full mechanics, refusals, and recovery: `references/migrations.md` § *Dev → s
 
 ## Workflow — the deploy-first loop (Composer / CD-managed databases)
 
-The concept: the deploy pipeline owns the databases, so `db init` / `db update` never run, `db migrate` runs only in CI or with `--db`, and nothing ever advances a `db` ref for you. Deploys replay each database from its contract signature to the contract emitted at build time; they never write to `migrations/app/refs/`. Two disciplines keep this loop safe:
+The concept: the deploy pipeline owns the databases, so `db init` / `db update` never run, `db migrate` runs only in CI or with `--db`, and nothing ever advances a `db` ref for you. A deploy runs `db migrate --to <target>` on each database it manages and applies whatever is pending from the database's contract signature. Composer takes the target from the database node's required `targetRef`: a ref name migrates to the contract that ref names, under the policies it declares, and `@contract` migrates to the contract emitted at build time. Deploys never write to `migrations/app/refs/`, so for a database whose `targetRef` names a ref, moving that ref to a new migration (`migration ref set <ref> <hash>`) and committing it is what makes the next deploy go there; with `@contract`, the next deploy goes to the contract emitted with it. Two disciplines keep this loop safe:
 
 **Author the baseline before the first deploy.** Before anything is deployed:
 
