@@ -121,7 +121,7 @@ Keep `prisma` and `@prisma/client` on major version 7. Validate requests with zo
 - `manilaInstant(date: string, time: string): Date`
 - `confirmDeadline(date: string, endTime: string): Date`
 
-* [ ] Write these tests:
+- [ ] Write these tests:
 
 ```ts
 expect(pickupDates([2, 5], "2027-01-04", "2027-01-12")).toEqual([
@@ -175,10 +175,12 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 - `POST /pickups/exceptions {pickupIds, action: 'MOVE' | 'CANCEL', newDate?, reason}` (official, all or nothing)
 - `PATCH /pickups/:id/status {status: 'COLLECTED' | 'MISSED'}`
 
-* [ ] Test: missing reason 400; moving keeps `originalDate` and sets `changed`; a clash on street, waste type and date gives 409 and changes nothing.
-* [ ] Test: confirming a future or cancelled pickup gives 409; a collector can set `SCHEDULED` or `UNCONFIRMED` pickups; only an official can correct `COLLECTED` and `MISSED`.
-* [ ] Implement in one transaction. Only `SCHEDULED` pickups can be moved or cancelled; new dates cannot be in the past. Bump `scheduleUpdatedAt`.
-* [ ] Commit: `feat: add exceptions and confirmation`
+- [x] Test: missing reason 400; moving keeps `originalDate` and sets `changed`; a clash on street, waste type and date gives 409 and changes nothing.
+- [x] Test: confirming a future or cancelled pickup gives 409; a collector can set `SCHEDULED` or `UNCONFIRMED` pickups; only an official can correct `COLLECTED` and `MISSED`.
+- [x] Implement in one transaction. Only `SCHEDULED` pickups can be moved or cancelled; new dates cannot be in the past. Bump `scheduleUpdatedAt`.
+- [x] Commit: `feat: add exceptions and confirmation`
+
+**Implementation detail:** `GET /pickups` now scopes to the signed-in user's barangay (via street) and maps rows through `pickupResponseSchema`. `POST /pickups/exceptions` is official-only (`@Roles('OFFICIAL')`), dedupes `pickupIds`, hides missing/other-barangay pickups as 404, rejects non-`SCHEDULED` with 409, rejects a past `newDate` with 400, and checks clashes on `(streetId, wasteType, date)` (excluding the moving batch and cancelled pickups, plus intra-batch duplicates) before writing — all in one `prisma.db.transaction`, bumping `Barangay.scheduleUpdatedAt`. MOVE sets `date`, `changed=true`, `reason` and keeps `originalDate`; CANCEL sets `status=CANCELLED` likewise. `PATCH /pickups/:id/status` allows collectors/officials on `SCHEDULED`/`UNCONFIRMED`, 409s future or cancelled pickups, and 403s a collector correcting `COLLECTED`/`MISSED` (officials may correct); it also bumps `scheduleUpdatedAt`. Covered by `api/test/pickups.e2e-spec.ts` (in-memory Prisma fake, real auth/guards/pipes).
 
 ## Task 7: Public endpoints and missed reports
 
@@ -191,10 +193,10 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 - `POST /public/pickups/:id/reports {note?}` (note up to 300 characters)
 - `GET /reports`, `PATCH /reports/:id/resolve` (official)
 
-* [ ] Test: street without rules returns `pickups: []`; at `16:30Z` the list starts on the next Manila date.
-* [ ] Test: report before window start or after 48 hours gives 422; second open report 409; sixth in an hour 429.
-* [ ] Implement with an injected clock. A report never changes pickup status by itself.
-* [ ] Commit: `feat: add public schedule and reports`
+- [ ] Test: street without rules returns `pickups: []`; at `16:30Z` the list starts on the next Manila date.
+- [ ] Test: report before window start or after 48 hours gives 422; second open report 409; sixth in an hour 429.
+- [ ] Implement with an injected clock. A report never changes pickup status by itself.
+- [ ] Commit: `feat: add public schedule and reports`
 
 ## Task 8: Jobs and push
 
@@ -206,10 +208,10 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 - `POST /push/subscriptions {endpoint, keys: {p256dh, auth}}`
 - `PushSender.send(sub, {title, body, url}): Promise<'ok' | 'gone'>`
 
-* [ ] Test with a fake sender: running reminders twice sends once; an ignored pickup becomes `UNCONFIRMED` after the deadline and only the backup is alerted.
-* [ ] Test: a `gone` subscription is deleted and the next one still receives; a thrown error on one send does not stop the job.
-* [ ] Implement with `@nestjs/schedule` and `web-push` (VAPID keys from environment). Insert the Notification row before sending, so delivery is at most once; the overdue list covers failures.
-* [ ] Commit: `feat: add reminders and unconfirmed alerts`
+- [ ] Test with a fake sender: running reminders twice sends once; an ignored pickup becomes `UNCONFIRMED` after the deadline and only the backup is alerted.
+- [ ] Test: a `gone` subscription is deleted and the next one still receives; a thrown error on one send does not stop the job.
+- [ ] Implement with `@nestjs/schedule` and `web-push` (VAPID keys from environment). Insert the Notification row before sending, so delivery is at most once; the overdue list covers failures.
+- [ ] Commit: `feat: add reminders and unconfirmed alerts`
 
 ## Task 9: Resident pages
 
