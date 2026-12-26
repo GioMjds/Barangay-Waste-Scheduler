@@ -2,15 +2,13 @@
 
 Ready for review · 25 December 2026
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task by task.
-
 **Goal:** Barangays generate pickups from repeating rules and record what happened; residents see the next pickup without an account.
 
 **Architecture:** A NestJS API owns all rules, data and jobs, under the `/api` prefix. A Vite React single-page app is its client, served on the same origin (Vite proxy in development, reverse proxy in production). Web sign-in uses an httpOnly cookie set by the API; a later Expo app can send the same token as a bearer header.
 
 **Tech stack:** pnpm workspaces, TypeScript, NestJS 12 (ESM), Prisma 7, PostgreSQL (Docker), Vite, React with React Compiler, Tailwind CSS, Vitest, Playwright. Commit the lockfile.
 
-**Spec:** [Barangay Waste Scheduler: Design](https://claude.ai/artifact/6uiGbCuT53PzFhTkApKR2U)
+**Spec:** [Barangay Waste Scheduler: Design](./00-design.md)
 
 **Not in this plan:** the route library (phase 2 plan) and the Expo mobile app.
 
@@ -182,9 +180,9 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 
 **Implementation detail:** `GET /pickups` now scopes to the signed-in user's barangay (via street) and maps rows through `pickupResponseSchema`. `POST /pickups/exceptions` is official-only (`@Roles('OFFICIAL')`), dedupes `pickupIds`, hides missing/other-barangay pickups as 404, rejects non-`SCHEDULED` with 409, rejects a past `newDate` with 400, and checks clashes on `(streetId, wasteType, date)` (excluding the moving batch and cancelled pickups, plus intra-batch duplicates) before writing — all in one `prisma.db.transaction`, bumping `Barangay.scheduleUpdatedAt`. MOVE sets `date`, `changed=true`, `reason` and keeps `originalDate`; CANCEL sets `status=CANCELLED` likewise. `PATCH /pickups/:id/status` allows collectors/officials on `SCHEDULED`/`UNCONFIRMED`, 409s future or cancelled pickups, and 403s a collector correcting `COLLECTED`/`MISSED` (officials may correct); it also bumps `scheduleUpdatedAt`. Covered by `api/test/pickups.e2e-spec.ts` (in-memory Prisma fake, real auth/guards/pipes).
 
-## Task 7: Public endpoints and missed reports
+## Task 7: Public endpoints and missed reports ✅
 
-**Files:** `apps/api/src/modules/public/*`, `reports/*`, `apps/api/test/public.e2e-spec.ts`
+**Files:** `api/src/modules/public/*`, `api/src/modules/reports/*` (incl. `report.schema.ts`, `report-window.ts`), `api/src/common/time/clock.service.ts`, `api/src/common/pipes/parse-id.pipe.ts`, `api/src/configure-app.ts`, `api/test/public.e2e-spec.ts`
 
 **Produces:**
 
@@ -193,10 +191,12 @@ expect(confirmDeadline("2027-01-05", "09:00").toISOString()).toBe(
 - `POST /public/pickups/:id/reports {note?}` (note up to 300 characters)
 - `GET /reports`, `PATCH /reports/:id/resolve` (official)
 
-- [ ] Test: street without rules returns `pickups: []`; at `16:30Z` the list starts on the next Manila date.
-- [ ] Test: report before window start or after 48 hours gives 422; second open report 409; sixth in an hour 429.
-- [ ] Implement with an injected clock. A report never changes pickup status by itself.
+- [x] Test: street without rules returns `pickups: []`; at `16:30Z` the list starts on the next Manila date.
+- [x] Test: report before window start or after 48 hours gives 422; second open report 409; sixth in an hour 429.
+- [x] Implement with an injected clock. A report never changes pickup status by itself.
 - [ ] Commit: `feat: add public schedule and reports`
+
+**Implementation detail:** Resident handlers in `modules/public/` carry `@Public()` (the global `JwtAuthGuard` skips them); every `:id` param goes through `ParseIdPipe` (`common/pipes/parse-id.pipe.ts`: positive int4 only, else 400). `GET /public/barangays` and `GET /public/barangays/:id/streets` return `select()` projections ordered by name (404 for an unknown barangay). `GET /public/streets/:id/pickups` returns `{ street, barangay, isDemo, updatedAt: Barangay.scheduleUpdatedAt, pickups: next 6 from the Manila date (cancelled included, with reason), recentPickups: still-reportable pickups from the last 48 h }`; a street without rules returns `pickups: []`, not an error. "Now" comes from the injected `ClockService` (`common/time/clock.service.ts`, provided by both feature modules); `reports/report-window.ts` holds `manilaDate` and `isReportable` (only `SCHEDULED`/`UNCONFIRMED`, Manila window start → window end + 48 h). `POST /public/pickups/:id/reports` delegates to the exported `ReportsService` (`PublicModule` imports `ReportsModule`): 404 unknown pickup, 422 outside the window or not reportable, `note` trimmed to ≤300 chars (NUL rejected with 400), second `OPEN` report 409 via the partial unique index (`23505` caught and mapped), `@Throttle` 5/hour/IP → 429; creating a report never changes `Pickup.status` (asserted in tests). Staff routes are class-level `@Roles('OFFICIAL')`, scoped to the caller's barangay through the `MissedReport → Pickup → Street` relation filter (another barangay's report is hidden as 404), newest first with pickup + street included; `resolve` returns the updated report and is idempotent (re-resolving stays 200). App bootstrap was extracted to `src/configure-app.ts` (prefix, URI versioning, validation pipe, cookie-parser) shared by `main.ts` and the tests. Covered by `api/test/public.e2e-spec.ts` (24 tests, all passing) against a separate local database: `E2E_DATABASE_URL` is now required in `env.config.ts`, the spec loads dotenv first, overrides `DATABASE_URL` with it, and refuses to run without it (local DB bootstrapped with `prisma db init --db <E2E_DATABASE_URL>`); tests override `ClockService` with a mutable clock and use per-test `X-Forwarded-For` IPs (`trustProxy: true` in the test app) to isolate the throttler.
 
 ## Task 8: Jobs and push
 

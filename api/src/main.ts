@@ -6,14 +6,9 @@ import {
 } from '@nestjs/platform-node';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
-import cookieParser from 'cookie-parser';
-import {
-  Logger,
-  RequestMethod,
-  StandardSchemaValidationPipe,
-  VersioningType,
-} from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { AppModule } from './app.module.js';
+import { configureApp } from './configure-app.js';
 
 function parseTrustProxy(value: string | undefined): NodeTrustProxy {
   const normalized = value?.trim().toLowerCase();
@@ -32,19 +27,7 @@ async function bootstrap() {
 
   const config = app.get(ConfigService);
 
-  app.useGlobalPipes(new StandardSchemaValidationPipe());
-
-  app.setGlobalPrefix('api', {
-    exclude: [
-      { path: 'health/live', method: RequestMethod.GET },
-      { path: 'health/ready', method: RequestMethod.GET },
-    ],
-  });
-
-  app.enableVersioning({
-    type: VersioningType.URI,
-    defaultVersion: '1',
-  });
+  configureApp(app);
 
   app.enableCors({
     origin: config.get<string>('CORS_ORIGIN'),
@@ -54,7 +37,6 @@ async function bootstrap() {
   });
 
   app.use(helmet());
-  app.use(cookieParser());
 
   const port = config.get<number>(
     'PORT',
