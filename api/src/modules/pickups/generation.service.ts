@@ -24,7 +24,11 @@ export interface GenerationResult {
 export class GenerationService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async generate(ruleId: number, from: string): Promise<GenerationResult> {
+  async generate(
+    ruleId: number,
+    from: string,
+    barangayId?: number,
+  ): Promise<GenerationResult> {
     const today = todayInManila(new Date());
     const fromDate = from > today ? from : today;
     const toDate = addDays(fromDate, DAYS_AHEAD);
@@ -35,6 +39,15 @@ export class GenerationService {
 
       const rule = await ScheduleRule.first({ id: ruleId });
       if (!rule) throw new NotFoundException(`Rule id ${ruleId} not found`);
+
+      if (barangayId !== undefined) {
+        const street = await Street.first({ id: rule.streetId });
+        if (street?.barangayId !== barangayId) {
+          throw new NotFoundException(
+            `Rule id ${ruleId} not found in barangay id ${barangayId}`,
+          );
+        }
+      }
 
       const weekdays = [...rule.weekdays];
 

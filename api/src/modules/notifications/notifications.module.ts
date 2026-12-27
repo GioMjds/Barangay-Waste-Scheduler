@@ -1,8 +1,18 @@
 import { Module } from '@nestjs/common';
-import { NotificationsService } from './notifications.service.js';
-import { NotificationsGateway } from './notifications.gateway.js';
+import { ScheduleModule } from '@nestjs/schedule';
+import { PickupsModule } from '../pickups/pickups.module.js';
+import { JobsService } from './jobs.service.js';
+import { JobsCron } from './jobs.cron.js';
+import { PushSender, WebPushSender } from './push-sender.js';
+import { PushController } from './push.controller.js';
 
 @Module({
-  providers: [NotificationsGateway, NotificationsService],
+  imports: [ScheduleModule.forRoot(), PickupsModule],
+  controllers: [PushController],
+  providers: [
+    JobsService,
+    JobsCron,
+    { provide: PushSender, useClass: WebPushSender },
+  ],
 })
 export class NotificationsModule {}

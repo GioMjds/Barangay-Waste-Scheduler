@@ -18,6 +18,9 @@ export const envSchema = z.object({
   AWS_ENDPOINT_URL_S3: z.url(),
   AWS_REGION: z.string().min(1),
   NEON_FUNCTION_HOST_SUFFIX: z.string().min(1),
+  VAPID_SUBJECT: z.url(),
+  VAPID_PUBLIC_KEY: z.string().min(1),
+  VAPID_PRIVATE_KEY: z.string().min(1),
 });
 
 export type Env = z.infer<typeof envSchema>;

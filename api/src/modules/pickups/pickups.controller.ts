@@ -64,12 +64,14 @@ export class PickupsController {
     return this.pickups.setStatus(user, id, body, new Date());
   }
 
+  @Roles('OFFICIAL')
   @Post('generate/:ruleId')
   @HttpCode(HttpStatus.OK)
   generate(
+    @CurrentUser() user: AuthUser,
     @Param('ruleId', ParseIntPipe) ruleId: number,
     @Query('from', { schema: fromSchema }) from?: string,
   ) {
-    return this.generation.generate(ruleId, from ?? todayInManila(new Date()));
+    return this.generation.generate(ruleId, from ?? todayInManila(new Date()), user.barangayId);
   }
 }

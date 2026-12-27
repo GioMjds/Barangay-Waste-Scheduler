@@ -6,5 +6,6 @@ import { GenerationService } from './generation.service.js';
 @Module({
   controllers: [PickupsController],
   providers: [PickupsService, GenerationService],
+  exports: [GenerationService],
 })
 export class PickupsModule {}
