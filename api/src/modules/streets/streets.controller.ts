@@ -15,7 +15,8 @@ import {
   type CreateStreetInput,
   type UpdateStreetInput,
   StreetResponse,
-  streetResponseSchema,
+  createStreetSchema,
+  updateStreetSchema,
 } from './streets.schema.js';
 
 @Controller('streets')
@@ -32,7 +33,7 @@ export class StreetsController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(
-    @Body({ schema: streetResponseSchema }) body: CreateStreetInput,
+    @Body({ schema: createStreetSchema }) body: CreateStreetInput,
   ): Promise<StreetResponse> {
     return this.streets.create(body);
   }
@@ -41,7 +42,7 @@ export class StreetsController {
   @HttpCode(HttpStatus.OK)
   async update(
     @Param('id') id: string,
-    @Body({ schema: streetResponseSchema }) body: UpdateStreetInput,
+    @Body({ schema: updateStreetSchema }) body: UpdateStreetInput,
   ): Promise<StreetResponse> {
     return this.streets.update(Number(id), body);
   }
