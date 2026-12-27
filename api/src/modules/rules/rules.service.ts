@@ -18,8 +18,20 @@ export class RulesService {
     return this.prisma.db.orm.public.ScheduleRule;
   }
 
-  async findAll(streetId?: number, active?: boolean): Promise<RuleOutput[]> {
-    let query = this.rules.orderBy((rule) => rule.updatedAt.desc());
+  private inBarangay(barangayId: number) {
+    return this.rules.where((rule) =>
+      rule.street.some((street) => street.barangayId.eq(barangayId)),
+    );
+  }
+
+  async findAll(
+    barangayId: number,
+    streetId?: number,
+    active?: boolean,
+  ): Promise<RuleOutput[]> {
+    let query = this.inBarangay(barangayId).orderBy((rule) =>
+      rule.updatedAt.desc(),
+    );
 
     if (streetId !== undefined) query = query.where({ streetId });
     if (active !== undefined) query = query.where({ active });
@@ -27,10 +39,10 @@ export class RulesService {
     return ruleResponseSchema.array().parse(await query.all());
   }
 
-  async create(input: RuleInput): Promise<RuleOutput> {
+  async create(barangayId: number, input: RuleInput): Promise<RuleOutput> {
     return this.prisma.db.transaction(async (tx) => {
       const street = await tx.orm.public.Street.first({ id: input.streetId });
-      if (!street)
+      if (!street || street.barangayId !== barangayId)
         throw new NotFoundException(
           `Street with id ${input.streetId} not found`,
         );
@@ -51,8 +63,22 @@ export class RulesService {
     });
   }
 
-  async update(id: number, input: RuleInput): Promise<RuleOutput> {
+  async update(
+    barangayId: number,
+    id: number,
+    input: RuleInput,
+  ): Promise<RuleOutput> {
     return this.prisma.db.transaction(async (tx) => {
+      const existing = await tx.orm.public.ScheduleRule.first({ id });
+      if (!existing)
+        throw new NotFoundException(`Rule with id ${id} not found`);
+
+      const street = await tx.orm.public.Street.first({
+        id: existing.streetId,
+      });
+      if (!street || street.barangayId !== barangayId)
+        throw new NotFoundException(`Rule with id ${id} not found`);
+
       const row = await tx.orm.public.ScheduleRule.where({ id }).updateFirst({
         wasteType: input.wasteType,
         weekdays: input.weekdays,
@@ -62,9 +88,8 @@ export class RulesService {
       });
       if (!row) throw new NotFoundException(`Rule with id ${id} not found`);
 
-      const street = await tx.orm.public.Street.first({ id: row.streetId });
       await tx.orm.public.Barangay.where({
-        id: street!.barangayId,
+        id: street.barangayId,
       }).updateFirst({
         scheduleUpdatedAt: new Date(),
       });
@@ -73,19 +98,25 @@ export class RulesService {
     });
   }
 
-  async remove(id: number): Promise<void> {
+  async remove(barangayId: number, id: number): Promise<void> {
     try {
       await this.prisma.db.transaction(async (tx) => {
-        const row = await tx.orm.public.ScheduleRule.where({
-          id,
-        }).deleteFirst();
-        if (!row) {
+        const existing = await tx.orm.public.ScheduleRule.first({ id });
+        if (!existing) {
           throw new NotFoundException(`Rule id ${id} not found`);
         }
 
-        const street = await tx.orm.public.Street.first({ id: row.streetId });
+        const street = await tx.orm.public.Street.first({
+          id: existing.streetId,
+        });
+        if (!street || street.barangayId !== barangayId) {
+          throw new NotFoundException(`Rule id ${id} not found`);
+        }
+
+        await tx.orm.public.ScheduleRule.where({ id }).deleteFirst();
+
         await tx.orm.public.Barangay.where({
-          id: street!.barangayId,
+          id: street.barangayId,
         }).updateFirst({ scheduleUpdatedAt: new Date() });
       });
     } catch (error) {

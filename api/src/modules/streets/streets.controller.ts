@@ -8,7 +8,6 @@ import {
   Param,
   HttpCode,
   HttpStatus,
-  Query,
 } from '@nestjs/common';
 import { StreetsService } from './streets.service.js';
 import {
@@ -18,38 +17,45 @@ import {
   createStreetSchema,
   updateStreetSchema,
 } from './streets.schema.js';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import type { AuthUser } from '../auth/auth.types.js';
 
+@Roles('OFFICIAL')
 @Controller('streets')
 export class StreetsController {
   constructor(private readonly streets: StreetsService) {}
 
   @Get()
-  async findAll(
-    @Query('barangayId') barangayId?: number,
-  ): Promise<StreetResponse[]> {
-    return this.streets.findAll(barangayId);
+  async findAll(@CurrentUser() user: AuthUser): Promise<StreetResponse[]> {
+    return this.streets.findAll(user.barangayId);
   }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(
+    @CurrentUser() user: AuthUser,
     @Body({ schema: createStreetSchema }) body: CreateStreetInput,
   ): Promise<StreetResponse> {
-    return this.streets.create(body);
+    return this.streets.create(user.barangayId, body);
   }
 
   @Patch(':id')
   @HttpCode(HttpStatus.OK)
   async update(
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body({ schema: updateStreetSchema }) body: UpdateStreetInput,
   ): Promise<StreetResponse> {
-    return this.streets.update(Number(id), body);
+    return this.streets.update(user.barangayId, Number(id), body);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
-  async remove(@Param('id') id: string): Promise<void> {
-    return this.streets.remove(Number(id));
+  async remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ): Promise<void> {
+    return this.streets.remove(user.barangayId, Number(id));
   }
 }

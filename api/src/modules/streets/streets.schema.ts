@@ -3,7 +3,7 @@ import z from 'zod';
 const name = z.string().trim().min(1);
 const id = z.number().int().positive();
 
-export const createStreetSchema = z.object({ name, barangayId: id });
+export const createStreetSchema = z.object({ name });
 export const updateStreetSchema = z.object({ name });
 
 export type CreateStreetInput = z.infer<typeof createStreetSchema>;

@@ -19,21 +19,23 @@ export class StreetsService {
     return this.prisma.db.orm.public.Street;
   }
 
-  async findAll(barangayId?: number): Promise<StreetResponse[]> {
-    const query =
-      barangayId === undefined
-        ? this.streets
-        : this.streets.where({ barangayId });
-    const rows = await query.orderBy((street) => street.name.asc()).all();
+  async findAll(barangayId: number): Promise<StreetResponse[]> {
+    const rows = await this.streets
+      .where({ barangayId })
+      .orderBy((street) => street.name.asc())
+      .all();
 
     return streetResponseSchema.array().parse(rows);
   }
 
-  async create(input: CreateStreetInput): Promise<StreetResponse> {
+  async create(
+    barangayId: number,
+    input: CreateStreetInput,
+  ): Promise<StreetResponse> {
     try {
       const row = await this.streets.create({
         name: input.name,
-        barangayId: input.barangayId,
+        barangayId,
       });
 
       return streetResponseSchema.parse(row);
@@ -42,10 +44,15 @@ export class StreetsService {
     }
   }
 
-  async update(id: number, input: UpdateStreetInput): Promise<StreetResponse> {
+  async update(
+    barangayId: number,
+    id: number,
+    input: UpdateStreetInput,
+  ): Promise<StreetResponse> {
     try {
       const row = await this.streets
         .where({ id })
+        .where({ barangayId })
         .updateFirst({ name: input.name });
       if (!row) throw new NotFoundException(`Street with id ${id} not found`);
       return streetResponseSchema.parse(row);
@@ -54,9 +61,12 @@ export class StreetsService {
     }
   }
 
-  async remove(id: number): Promise<void> {
+  async remove(barangayId: number, id: number): Promise<void> {
     try {
-      const row = await this.streets.where({ id }).deleteFirst();
+      const row = await this.streets
+        .where({ id })
+        .where({ barangayId })
+        .deleteFirst();
       if (!row) throw new NotFoundException(`Street with id ${id} not found`);
     } catch (error) {
       this.rethrow(error);
