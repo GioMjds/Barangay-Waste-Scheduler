@@ -50,5 +50,6 @@ export default defineConfig({
   },
   server: {
     proxy: { '/api': 'http://localhost:3000' },
+    allowedHosts: ['mimic-pc.tailb949e8.ts.net']
   },
 });
