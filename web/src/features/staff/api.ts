@@ -68,19 +68,25 @@ export const rulesQuery = queryOptions({
 });
 
 export const pickupsQuery = (params: {
-  from: string;
-  to: string;
+  from?: string;
+  to?: string;
   status?: string;
 }) =>
   queryOptions({
-    queryKey: ['staff', 'pickups', params.from, params.to, params.status ?? ''],
+    queryKey: [
+      'staff',
+      'pickups',
+      params.from ?? '',
+      params.to ?? '',
+      params.status ?? '',
+    ],
     queryFn: () => {
-      const search = new URLSearchParams({
-        from: params.from,
-        to: params.to,
-      });
+      const search = new URLSearchParams();
+      if (params.from) search.set('from', params.from);
+      if (params.to) search.set('to', params.to);
       if (params.status) search.set('status', params.status);
-      return api<StaffPickup[]>(`/v1/pickups?${search.toString()}`);
+      const qs = search.toString();
+      return api<StaffPickup[]>(`/v1/pickups${qs ? `?${qs}` : ''}`);
     },
   });
 

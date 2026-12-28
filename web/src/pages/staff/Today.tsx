@@ -17,12 +17,6 @@ function todayInManila(): string {
   });
 }
 
-function addDays(date: string, days: number): string {
-  const value = new Date(`${date.slice(0, 10)}T00:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-}
-
 function formatDate(value: string): string {
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);
   return date.toLocaleDateString('en-PH', {
@@ -94,8 +88,9 @@ function PickupRow({
     exceptionMutation.mutate(action);
   };
 
-  const actionable =
+  const canConfirm =
     pickup.status === 'SCHEDULED' || pickup.status === 'UNCONFIRMED';
+  const canManageExceptions = isOfficial && pickup.status === 'SCHEDULED';
 
   return (
     <li className="flex flex-col gap-2 rounded-lg border p-3">
@@ -108,7 +103,7 @@ function PickupRow({
       <div>{pickup.status}</div>
       {pickup.reason ? <div>Reason: {pickup.reason}</div> : null}
 
-      {actionable ? (
+      {canConfirm ? (
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -129,7 +124,7 @@ function PickupRow({
         </div>
       ) : null}
 
-      {isOfficial && actionable ? (
+      {canManageExceptions ? (
         <div className="flex flex-col gap-2 border-t pt-2">
           <div className="flex flex-col gap-1">
             <label htmlFor={`new-date-${pickup.id}`} className="text-sm font-medium">
@@ -185,13 +180,7 @@ export function TodayPage() {
   const { user } = useAuth();
   const today = todayInManila();
 
-  const unconfirmed = useQuery(
-    pickupsQuery({
-      from: addDays(today, -3),
-      to: today,
-      status: 'UNCONFIRMED',
-    }),
-  );
+  const unconfirmed = useQuery(pickupsQuery({ status: 'UNCONFIRMED' }));
   const todays = useQuery(pickupsQuery({ from: today, to: today }));
   const streets = useQuery(streetsQuery(user?.barangayId ?? 0));
 

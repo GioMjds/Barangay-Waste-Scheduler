@@ -1,3 +1,6 @@
+﻿import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import {
   expect,
   request,
@@ -5,6 +8,8 @@ import {
   type APIRequestContext,
   type Page,
 } from '@playwright/test';
+
+const execFileAsync = promisify(execFile);
 
 const API_BASE = 'http://localhost:3000';
 const API = '/api/v1';
@@ -31,6 +36,10 @@ let collectorStreetName: string;
 let collectorStreetId: number;
 let reportStreetName: string;
 let reportNote: string;
+let unconfirmedStreetName: string;
+let unconfirmedStreetId: number;
+let unconfirmedPickupId: number;
+let unconfirmedDate: string;
 
 let counter = 0;
 function unique(prefix: string): string {
@@ -167,6 +176,24 @@ test.beforeAll(async () => {
   if (!reportPickup) {
     throw new Error('Report arranged pickup for today not found');
   }
+
+  // Arrange UNCONFIRMED pickup: generate a real pickup (today) then flip it to
+  // UNCONFIRMED via a DB script (same fields the JobsService sweep sets) and pin
+  // its date to a past Manila day. Reason (Manila): the API cannot create
+  // past-dated pickups and the sweep has no HTTP trigger; direct DB flip is the
+  // only deterministic arrange that exercises the real status/state. Residual
+  // race: the 15-min cron could also touch rows, but we pin to a fixed past date
+  // and assert the exact row id, so a concurrent sweep is a no-op on this row.
+  unconfirmedDate = addDays(today, -1);
+  unconfirmedStreetName = unique('Unconfirmed Street');
+  const unc = await createArrangedRule(unconfirmedStreetName, '20:00', '22:00');
+  unconfirmedStreetId = unc.streetId;
+  const uncPickup = await pickupForStreet(officialCtx, unconfirmedStreetId, today);
+  if (!uncPickup) throw new Error('Unconfirmed arranged pickup for today not found');
+  unconfirmedPickupId = uncPickup.id;
+  const apiDir = fileURLToPath(new URL('../../api', import.meta.url));
+  const script = fileURLToPath(new URL('./arrange-unconfirmed.ts', import.meta.url));
+  await execFileAsync('bun', ['run', script, String(unconfirmedPickupId), unconfirmedDate], { cwd: apiDir });
 
   const anon = await request.newContext({ baseURL: API_BASE });
   await mustBeOk(
@@ -326,3 +353,59 @@ test('official sees a missed report and can resolve it', async ({ page }) => {
   const saved = reports.find((r) => r.note === reportNote);
   expect(saved).toMatchObject({ status: 'RESOLVED' });
 });
+
+
+test('official sees unconfirmed pickup first and can collect it (no move/cancel)', async ({
+  page,
+}) => {
+  await loginUi(page, OFFICIAL_EMAIL);
+
+  const sections = page.locator('section');
+  const unconfirmedSection = sections.filter({ hasText: 'Unconfirmed' }).first();
+  const todaySection = sections.filter({ hasText: "Today's pickups" }).first();
+  await expect(unconfirmedSection).toBeVisible();
+  await expect(todaySection).toBeVisible();
+
+  // Unconfirmed section is rendered before Today's pickups.
+  const [uBox, tBox] = await Promise.all([
+    unconfirmedSection.boundingBox(),
+    todaySection.boundingBox(),
+  ]);
+  expect(uBox, 'unconfirmed section box').toBeTruthy();
+  expect(tBox, 'today section box').toBeTruthy();
+  expect(uBox!.y).toBeLessThan(tBox!.y);
+
+  const row = unconfirmedSection
+    .getByRole('listitem')
+    .filter({ hasText: unconfirmedStreetName })
+    .first();
+  await expect(row).toBeVisible();
+  await expect(row).toContainText(/unconfirmed/i);
+  await expect(row.getByRole('button', { name: 'Collected' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Missed' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Move' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Cancel pickup' })).toHaveCount(0);
+
+  await row.getByRole('button', { name: 'Collected' }).click();
+  await expect(row).toBeHidden();
+
+  const res = await mustBeOk(
+    'GET /pickups unconfirmed row',
+    await officialCtx.get(`${API}/pickups?status=UNCONFIRMED`),
+  );
+  const pickups = (await res.json()) as StaffPickup[];
+  const found = pickups.find((p) => p.id === unconfirmedPickupId);
+  expect(found).toBeUndefined();
+
+  const res2 = await mustBeOk(
+    'GET /pickups confirmed row',
+    await officialCtx.get(`${API}/pickups?from=${unconfirmedDate}&to=${unconfirmedDate}`),
+  );
+  const dayPickups = (await res2.json()) as StaffPickup[];
+  const confirmed = dayPickups.find((p) => p.id === unconfirmedPickupId);
+  expect(confirmed).toMatchObject({ status: 'COLLECTED' });
+});
+
+
+
+
