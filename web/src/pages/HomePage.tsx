@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
-import { barangaysQuery, streetsQuery } from "@/features/public/api";
-import { Icon } from "@/components/icons";
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router';
+import { barangaysQuery, streetsQuery } from '@/features/public/api';
+import { Icon } from '@/components/icons';
 import {
   Badge,
   Card,
@@ -11,63 +11,67 @@ import {
   Select,
   Skeleton,
   cx,
-} from "@/components/ui";
+} from '@/components/ui';
 import {
   WASTE_TYPES_ORDER,
   formatDate,
   todayInManila,
   wasteMeta,
-} from "@/shared/lib/format";
+} from '@/shared/lib/format';
 
 const STEPS = [
   {
-    icon: "pin" as const,
-    title: "Find your street",
-    text: "Pick your barangay, then your street or purok.",
+    icon: 'pin' as const,
+    title: 'Find your street',
+    text: 'Pick your barangay, then your street or purok.',
   },
   {
-    icon: "clock" as const,
-    title: "Check the window",
-    text: "See the date and time window for the next collections.",
+    icon: 'clock' as const,
+    title: 'Check the window',
+    text: 'See the date and time window for the next collections.',
   },
   {
-    icon: "flag" as const,
-    title: "Report a miss",
-    text: "If a truck passes without collecting, send a report from the street page.",
+    icon: 'flag' as const,
+    title: 'Report a miss',
+    text: 'If a truck passes without collecting, send a report from the street page.',
   },
 ];
 
 function Stepper({ barangayId }: { barangayId: number }) {
   const steps = [
-    { label: "Barangay", done: barangayId > 0, current: barangayId === 0 },
-    { label: "Street", done: false, current: barangayId > 0 },
+    { label: 'Barangay', done: barangayId > 0, current: barangayId === 0 },
+    { label: 'Street', done: false, current: barangayId > 0 },
   ];
   return (
-    <ol className="flex items-center gap-2" aria-label="Schedule finder progress">
+    <ol
+      className="flex items-center gap-2"
+      aria-label="Schedule finder progress"
+    >
       {steps.map((step, index) => (
         <li key={step.label} className="flex items-center gap-2">
           {index > 0 ? (
             <span
               aria-hidden="true"
               className={cx(
-                "h-0.5 w-8 rounded-full transition-colors duration-300 sm:w-12",
-                step.current || step.done ? "bg-green-700" : "bg-stone-200",
+                'h-0.5 w-8 rounded-full transition-colors duration-300 sm:w-12',
+                step.current || step.done ? 'bg-green-700' : 'bg-stone-200',
               )}
             />
           ) : null}
           <span
             className={cx(
-              "flex min-h-11 items-center gap-2 rounded-full px-3.5 text-sm font-bold transition-colors duration-300",
-              step.done && "bg-green-800 text-white",
-              step.current && "bg-green-800/10 text-green-950 ring-1 ring-green-800/30",
-              !step.done && !step.current && "bg-stone-100 text-stone-500",
+              'flex min-h-11 items-center gap-2 rounded-full px-3.5 text-sm font-bold transition-colors duration-300',
+              step.done && 'bg-green-800 text-white',
+              step.current &&
+                'bg-green-800/10 text-green-950 ring-1 ring-green-800/30',
+              !step.done && !step.current && 'bg-stone-100 text-stone-500',
             )}
-            aria-current={step.current ? "step" : undefined}
+            aria-current={step.current ? 'step' : undefined}
           >
             <span
               className={cx(
-                "grid h-6 w-6 place-items-center rounded-full text-xs",
-                step.done ? "bg-white/20" : "bg-white shadow-sm",
+                'grid h-6 w-6 place-items-center rounded-full text-xs',
+                step.done ? 'bg-white/20' : 'bg-white shadow-sm',
               )}
             >
               {step.done ? (
@@ -100,7 +104,7 @@ export function HomePage() {
       <section className="relative pt-10 pb-2 text-center sm:pt-14">
         <div
           aria-hidden="true"
-          className="bg-dotgrid pointer-events-none absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_70%_80%_at_50%_30%,black,transparent)]"
+          className="bg-dotgrid pointer-events-none absolute inset-0 -z-10 mask-[radial-gradient(ellipse_70%_80%_at_50%_30%,black,transparent)]"
         />
         <p className="animate-pop inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-green-950 shadow-card ring-1 ring-stone-900/5">
           <span className="relative flex h-2.5 w-2.5">
@@ -110,7 +114,7 @@ export function HomePage() {
           Today in Manila · {formatDate(todayInManila())}
         </p>
         <h1 className="mt-5 text-4xl font-bold tracking-tight text-balance text-stone-900 sm:text-5xl">
-          Know your next{" "}
+          Know your next{' '}
           <span className="text-green-800 underline decoration-amber-400 decoration-[0.18em] underline-offset-8">
             waste pickup
           </span>
@@ -133,15 +137,19 @@ export function HomePage() {
               <>
                 <span aria-live="polite">
                   {barangays.isPending
-                    ? "Loading barangays…"
+                    ? 'Loading barangays…'
                     : barangays.isError
                       ? "We couldn't load the barangays."
                       : selectedBarangay
-                        ? `${streetList.length > 0 ? `${streetList.length} streets available below.` : "Now choose your street."}`
-                        : "The city or barangay your street belongs to."}
+                        ? `${streetList.length > 0 ? `${streetList.length} streets available below.` : 'Now choose your street.'}`
+                        : 'The city or barangay your street belongs to.'}
                 </span>
                 {selectedBarangay?.isDemo ? (
-                  <Badge tone="amber" icon="tag" className="animate-pop mt-1.5 ml-2 align-middle">
+                  <Badge
+                    tone="amber"
+                    icon="tag"
+                    className="animate-pop mt-1.5 ml-2 align-middle"
+                  >
                     Demo data
                   </Badge>
                 ) : null}
@@ -179,14 +187,14 @@ export function HomePage() {
             htmlFor="street"
             hint={
               barangayId === 0
-                ? "Choose a barangay first."
+                ? 'Choose a barangay first.'
                 : streets.isPending
-                  ? "Loading streets…"
+                  ? 'Loading streets…'
                   : streets.isError
                     ? "We couldn't load the streets for this barangay."
                     : streetList.length === 0
-                      ? "No streets listed yet for this barangay."
-                      : `${streetList.length} ${streetList.length === 1 ? "street" : "streets"} found.`
+                      ? 'No streets listed yet for this barangay.'
+                      : `${streetList.length} ${streetList.length === 1 ? 'street' : 'streets'} found.`
             }
           >
             {barangayId > 0 && streets.isPending ? (
@@ -238,7 +246,10 @@ export function HomePage() {
 
       {/* How it works */}
       <section aria-labelledby="how-heading" className="mt-12">
-        <h2 id="how-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
+        <h2
+          id="how-heading"
+          className="text-xl font-bold tracking-tight sm:text-2xl"
+        >
           How it works
         </h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -263,7 +274,10 @@ export function HomePage() {
 
       {/* Waste guide */}
       <section aria-labelledby="waste-heading" className="mt-12">
-        <h2 id="waste-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
+        <h2
+          id="waste-heading"
+          className="text-xl font-bold tracking-tight sm:text-2xl"
+        >
           What goes out on collection day?
         </h2>
         <p className="mt-1 text-sm text-stone-600 sm:text-base">
@@ -277,8 +291,19 @@ export function HomePage() {
                 key={wasteType}
                 className="flex gap-3.5 overflow-hidden p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-lift"
               >
-                <span className={cx("w-1.5 shrink-0 self-stretch rounded-full", meta.barClass)} aria-hidden="true" />
-                <span className={cx("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", meta.tileClass)}>
+                <span
+                  className={cx(
+                    'w-1.5 shrink-0 self-stretch rounded-full',
+                    meta.barClass,
+                  )}
+                  aria-hidden="true"
+                />
+                <span
+                  className={cx(
+                    'grid h-12 w-12 shrink-0 place-items-center rounded-2xl',
+                    meta.tileClass,
+                  )}
+                >
                   <Icon name={meta.icon} className="h-6 w-6" />
                 </span>
                 <span>
@@ -294,7 +319,7 @@ export function HomePage() {
       </section>
 
       {/* Staff CTA */}
-      <section className="relative mt-12 overflow-hidden rounded-[2rem] bg-green-950 p-6 text-white shadow-lift sm:p-8">
+      <section className="relative mt-12 overflow-hidden rounded-4xl bg-green-950 p-6 text-white shadow-lift sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-emerald-500/20 blur-2xl"
@@ -313,8 +338,8 @@ export function HomePage() {
               Manage your barangay's schedule
             </h2>
             <p className="mt-1 max-w-md text-sm text-green-100/85 sm:text-base">
-              Officials and collectors sign in to set rules, confirm pickups
-              and follow up on reports.
+              Officials and collectors sign in to set rules, confirm pickups and
+              follow up on reports.
             </p>
           </div>
           <Link
