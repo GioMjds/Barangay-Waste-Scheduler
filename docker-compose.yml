@@ -1,0 +1,15 @@
+services:
+  web:
+    build:
+      context: ./web
+      args:
+        VITE_VAPID_PUBLIC_KEY: ${VITE_VAPID_PUBLIC_KEY}
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on: [api]
+  api:
+    build: ./api
+    env_file: .env.production
+    expose: ["3000"]
+    restart: unless-stopped
