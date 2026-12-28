@@ -46,6 +46,18 @@ export const streetsQuery = (barangayId: number) =>
     enabled: barangayId > 0,
   });
 
+/** Report a missed pickup. The API enforces the window, rate limit, and one open report per pickup. */
+export async function reportMissedPickup(
+  pickupId: number,
+  note: string,
+): Promise<void> {
+  const trimmed = note.trim();
+  await api(`/v1/public/pickups/${pickupId}/reports`, {
+    method: "POST",
+    body: JSON.stringify(trimmed ? { note: trimmed } : {}),
+  });
+}
+
 export const streetPickupsQuery = (streetId: number) =>
   queryOptions({
     queryKey: ['public', 'streets', streetId, 'pickups'],

@@ -8,6 +8,7 @@ import { RulesPage } from '@/pages/staff/Rules';
 import { ReportsPage } from '@/pages/staff/Reports';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RootLayout } from './RootLayout';
+import { NotificationsPage } from '@/pages/staff/Notifications';
 
 export const router = createBrowserRouter([
   {
@@ -38,6 +39,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute roles={['OFFICIAL']}>
             <ReportsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'staff/notifications',
+        element: (
+          <ProtectedRoute>
+            <NotificationsPage />
           </ProtectedRoute>
         ),
       },

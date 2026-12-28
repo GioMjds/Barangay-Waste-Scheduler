@@ -54,7 +54,7 @@ export class JobsService {
     await this.notify(pickups, 'REMINDER', 'primaryUserId', (n) => ({
       title: "Tomorrow's pickups",
       body: `You have ${n} scheduled pickups for tomorrow.`,
-      url: '/pickups',
+      url: '/staff',
     }));
   }
 
@@ -97,7 +97,7 @@ export class JobsService {
     await this.notify(overdue, 'UNCONFIRMED', 'backupUserId', (n) => ({
       title: 'Unconfirmed pickups',
       body: `${n} pickup(s) were not confirmed.`,
-      url: '/pickups',
+      url: '/staff',
     }));
   }
 
