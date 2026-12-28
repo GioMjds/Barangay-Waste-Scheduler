@@ -29,6 +29,16 @@ function formatWasteType(value: string): string {
   return value.charAt(0) + value.slice(1).toLowerCase();
 }
 
+class RuleGenerationError extends Error {
+  ruleId: number;
+  stepError: unknown;
+  constructor(ruleId: number, stepError: unknown) {
+    super('Pickup generation failed');
+    this.ruleId = ruleId;
+    this.stepError = stepError;
+  }
+}
+
 export function RulesPage() {
   const queryClient = useQueryClient();
   const streets = useQuery(staffStreetsQuery);
@@ -42,12 +52,18 @@ export function RulesPage() {
   const [endTime, setEndTime] = useState('08:00');
   const [collectedBy, setCollectedBy] = useState('BARANGAY');
   const [formError, setFormError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [generationStatus, setGenerationStatus] = useState<{
+    ruleId: number;
+    text: string;
+    isError: boolean;
+  } | null>(null);
 
   const invalidateStreets = () =>
     queryClient.invalidateQueries({ queryKey: ['staff', 'streets'] });
-  const invalidateRules = () => {
-    void queryClient.invalidateQueries({ queryKey: ['staff', 'rules'] });
-    void queryClient.invalidateQueries({ queryKey: ['staff', 'pickups'] });
+  const invalidateRules = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['staff', 'rules'] });
+    await queryClient.invalidateQueries({ queryKey: ['staff', 'pickups'] });
   };
 
   const streetMutation = useMutation({
@@ -61,11 +77,49 @@ export function RulesPage() {
   const ruleMutation = useMutation({
     mutationFn: async (input: CreateRuleInput) => {
       const rule = await createRule(input);
-      await generateRule(rule.id);
+      try {
+        await generateRule(rule.id);
+      } catch (stepError) {
+        throw new RuleGenerationError(rule.id, stepError);
+      }
       return rule;
     },
-    onSuccess: () => {
-      invalidateRules();
+    onSuccess: async () => {
+      setCreateError(null);
+      await invalidateRules();
+    },
+    onError: async (error) => {
+      if (error instanceof RuleGenerationError) {
+        setCreateError(
+          `Rule created (id ${error.ruleId}), but pickup generation failed: ${apiErrorMessage(error.stepError, 'Please try again.')} Use "Generate pickups" on the rule to retry.`,
+        );
+      } else {
+        setCreateError(
+          `Could not create the rule: ${apiErrorMessage(error, 'Please try again.')}`,
+        );
+      }
+      // Refetch rules in both cases: generation failure still leaves a created rule.
+      await invalidateRules();
+    },
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: (ruleId: number) => generateRule(ruleId),
+    onSuccess: async (result, ruleId) => {
+      setGenerationStatus({
+        ruleId,
+        text: `Generated ${result.rowsCreated} pickups.`,
+        isError: false,
+      });
+      await invalidateRules();
+    },
+    onError: async (error, ruleId) => {
+      setGenerationStatus({
+        ruleId,
+        text: apiErrorMessage(error, 'Could not generate pickups.'),
+        isError: true,
+      });
+      await invalidateRules();
     },
   });
 
@@ -84,6 +138,8 @@ export function RulesPage() {
   const submitRule = (event: React.FormEvent) => {
     event.preventDefault();
     setFormError(null);
+    setCreateError(null);
+    setGenerationStatus(null);
     if (streetId === 0) {
       setFormError('Choose a street.');
       return;
@@ -248,10 +304,8 @@ export function RulesPage() {
           </div>
 
           {formError ? <p className="text-sm text-red-600">{formError}</p> : null}
-          {ruleMutation.isError ? (
-            <p className="text-sm text-red-600">
-              {apiErrorMessage(ruleMutation.error, 'Could not create the rule.')}
-            </p>
+          {createError ? (
+            <p className="text-sm text-red-600">{createError}</p>
           ) : null}
           <button
             type="submit"
@@ -284,6 +338,24 @@ export function RulesPage() {
                 {rule.startTime.slice(0, 5)}–{rule.endTime.slice(0, 5)} —{' '}
                 {formatWasteType(rule.collectedBy)}
               </div>
+              <button
+                type="button"
+                className="mt-2 rounded-lg border px-3 py-1 text-sm font-medium disabled:opacity-50"
+                disabled={
+                  generateMutation.isPending &&
+                  generateMutation.variables === rule.id
+                }
+                onClick={() => generateMutation.mutate(rule.id)}
+              >
+                Generate pickups
+              </button>
+              {generationStatus?.ruleId === rule.id ? (
+                <p
+                  className={`text-sm ${generationStatus.isError ? 'text-red-600' : 'text-green-700'}`}
+                >
+                  {generationStatus.text}
+                </p>
+              ) : null}
             </li>
           ))}
         </ul>

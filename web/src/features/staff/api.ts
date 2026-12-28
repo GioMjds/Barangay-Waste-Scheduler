@@ -109,8 +109,12 @@ export function createRule(input: CreateRuleInput): Promise<StaffRule> {
   });
 }
 
-export function generateRule(ruleId: number): Promise<unknown> {
-  return api(`/v1/pickups/generate/${ruleId}`, { method: 'POST' });
+export function generateRule(
+  ruleId: number,
+): Promise<{ rowsCreated: number }> {
+  return api<{ rowsCreated: number }>(`/v1/pickups/generate/${ruleId}`, {
+    method: 'POST',
+  });
 }
 
 export function setPickupStatus(

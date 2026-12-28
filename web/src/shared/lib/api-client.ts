@@ -14,8 +14,9 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
         return parsed.message;
       }
     } catch {
-      if (error.message) return error.message;
+      // Non-JSON body (e.g. proxy/500 HTML) — never render raw.
     }
+    return `Request failed (${error.status}). Please try again.`;
   }
   return fallback;
 }
