@@ -17,7 +17,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user: me.data ?? null, isPending: me.isPending }}
+      // status-gated: React Query keeps prior `data` on refetch error, so
+      // `me.data` alone would keep a logged-out/expired user "signed in".
+      value={{
+        user: me.status === 'success' ? (me.data ?? null) : null,
+        isPending: me.isPending,
+      }}
     >
       {children}
     </AuthContext.Provider>

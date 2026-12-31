@@ -46,6 +46,15 @@ export const pickupResponseSchema = z.object({
 
 export type PickupResponse = z.infer<typeof pickupResponseSchema>;
 
+export const pickupPageSchema = z.object({
+  items: pickupResponseSchema.array(),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+});
+
+export type PickupPage = z.infer<typeof pickupPageSchema>;
+
 export const fromSchema = z.iso
   .date('from must be a real date (YYYY-MM-DD)')
   .optional();
@@ -55,6 +64,8 @@ export const listPickupsSchema = z
     from: date.optional(),
     to: date.optional(),
     status: pickupStatusSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to, {
     message: 'to must be on or after from',

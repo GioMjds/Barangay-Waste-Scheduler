@@ -31,7 +31,14 @@ export function StaffNav() {
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      // Reset (not invalidate/remove) the mounted `me` query: reset drops
+      // the cached user on the same query object observers hold, where
+      // invalidation keeps it through the refetch's 401 and removal orphans
+      // the observer. Staff pages unmount once `me` is pending again;
+      // remaining staff cache is dropped on next login.
+      void queryClient.cancelQueries({ queryKey: ["staff"] });
+      queryClient.removeQueries({ queryKey: ["staff"], type: "inactive" });
+      await queryClient.resetQueries({ queryKey: ["auth", "me"] });
       navigate("/login");
     },
   });

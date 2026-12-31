@@ -1,10 +1,15 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/AuthContext";
 import { streetsQuery } from "@/features/public/api";
 import {
   applyException,
-  pickupsQuery,
+  pickupsInfiniteQuery,
   setPickupStatus,
   type StaffPickup,
 } from "@/features/staff/api";
@@ -282,12 +287,60 @@ function StatCard({
   );
 }
 
+function LoadMore({
+  hasNextPage,
+  isFetchingNextPage,
+  isError,
+  onLoadMore,
+}: {
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  isError: boolean;
+  onLoadMore: () => void;
+}) {
+  if (!hasNextPage) return null;
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button
+        variant="secondary"
+        loading={isFetchingNextPage}
+        disabled={isFetchingNextPage}
+        onClick={onLoadMore}
+      >
+        <Icon name="chevD" className="h-5 w-5" />
+        {isFetchingNextPage ? "Loading…" : "Load more"}
+      </Button>
+      {isError ? (
+        <p
+          role="alert"
+          className="flex items-center gap-2 text-sm font-medium text-red-800"
+        >
+          <Icon name="alert" className="h-4 w-4 shrink-0" />
+          Could not load more pickups.
+          <button
+            type="button"
+            className="cursor-pointer font-bold underline underline-offset-2"
+            onClick={onLoadMore}
+          >
+            Try again
+          </button>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function TodayPage() {
   const { user } = useAuth();
   const today = todayInManila();
 
-  const unconfirmed = useQuery(pickupsQuery({ status: "UNCONFIRMED" }));
-  const todays = useQuery(pickupsQuery({ from: today, to: today }));
+  const unconfirmed = useInfiniteQuery(
+    pickupsInfiniteQuery({ status: "UNCONFIRMED" }),
+  );
+  const todays = useInfiniteQuery(
+    pickupsInfiniteQuery({ from: today, to: today, status: "SCHEDULED" }),
+  );
   const streets = useQuery(streetsQuery(user?.barangayId ?? 0));
 
   const streetNameById = new Map(
@@ -297,9 +350,12 @@ export function TodayPage() {
     streetNameById.get(pickup.streetId) ?? `Street ${pickup.streetId}`;
 
   const isOfficial = user?.role === "OFFICIAL";
-  const scheduledToday = (todays.data ?? []).filter(
-    (pickup) => pickup.status === "SCHEDULED",
-  );
+  const unconfirmedPickups =
+    unconfirmed.data?.pages.flatMap((page) => page.items) ?? [];
+  const unconfirmedTotal = unconfirmed.data?.pages[0]?.total;
+  const scheduledToday =
+    todays.data?.pages.flatMap((page) => page.items) ?? [];
+  const scheduledTotal = todays.data?.pages[0]?.total;
 
   return (
     <div className="pb-24 sm:pb-0">
@@ -325,11 +381,11 @@ export function TodayPage() {
             unconfirmed.isPending ? (
               <Skeleton className="h-7 w-10" />
             ) : (
-              (unconfirmed.data?.length ?? 0)
+              (unconfirmedTotal ?? 0)
             )
           }
           toneClass={
-            (unconfirmed.data?.length ?? 0) > 0
+            (unconfirmedTotal ?? 0) > 0
               ? "bg-amber-500 text-white"
               : "bg-amber-100 text-amber-900"
           }
@@ -341,7 +397,7 @@ export function TodayPage() {
             todays.isPending ? (
               <Skeleton className="h-7 w-10" />
             ) : (
-              scheduledToday.length
+              (scheduledTotal ?? 0)
             )
           }
           toneClass="bg-green-800/10 text-green-900"
@@ -366,9 +422,9 @@ export function TodayPage() {
             <Icon name="alert" className="h-5 w-5" />
           </span>
           <h2 className="text-xl font-bold tracking-tight">Unconfirmed</h2>
-          {unconfirmed.data ? (
-            <Badge tone={unconfirmed.data.length > 0 ? "amber" : "stone"}>
-              {unconfirmed.data.length}
+          {unconfirmedTotal !== undefined ? (
+            <Badge tone={unconfirmedTotal > 0 ? "amber" : "stone"}>
+              {unconfirmedTotal}
             </Badge>
           ) : null}
         </div>
@@ -385,13 +441,13 @@ export function TodayPage() {
               <Skeleton className="h-32 w-full" />
             </div>
           ) : null}
-          {unconfirmed.isError ? (
+          {unconfirmed.isError && !unconfirmed.data ? (
             <ErrorState
               message="Could not load unconfirmed pickups."
               onRetry={() => void unconfirmed.refetch()}
             />
           ) : null}
-          {unconfirmed.data?.length === 0 ? (
+          {unconfirmed.data && unconfirmedPickups.length === 0 ? (
             <EmptyState
               icon="check"
               title="All caught up"
@@ -399,7 +455,7 @@ export function TodayPage() {
             />
           ) : null}
           <ul className="flex flex-col gap-3">
-            {unconfirmed.data?.map((pickup) => (
+            {unconfirmedPickups.map((pickup) => (
               <PickupRow
                 key={pickup.id}
                 pickup={pickup}
@@ -408,6 +464,12 @@ export function TodayPage() {
               />
             ))}
           </ul>
+          <LoadMore
+            hasNextPage={unconfirmed.hasNextPage}
+            isFetchingNextPage={unconfirmed.isFetchingNextPage}
+            isError={unconfirmed.isFetchNextPageError}
+            onLoadMore={() => void unconfirmed.fetchNextPage()}
+          />
         </div>
       </section>
 
@@ -417,8 +479,8 @@ export function TodayPage() {
             <Icon name="calendar" className="h-5 w-5" />
           </span>
           <h2 className="text-xl font-bold tracking-tight">Today&apos;s pickups</h2>
-          {todays.data ? (
-            <Badge tone="stone">{scheduledToday.length}</Badge>
+          {scheduledTotal !== undefined ? (
+            <Badge tone="stone">{scheduledTotal}</Badge>
           ) : null}
         </div>
         <p className="mt-1.5 text-sm text-stone-600 tabular-nums sm:text-base">
@@ -433,7 +495,7 @@ export function TodayPage() {
               <Skeleton className="h-32 w-full" />
             </div>
           ) : null}
-          {todays.isError ? (
+          {todays.isError && !todays.data ? (
             <ErrorState
               message="Could not load today's pickups."
               onRetry={() => void todays.refetch()}
@@ -456,6 +518,12 @@ export function TodayPage() {
               />
             ))}
           </ul>
+          <LoadMore
+            hasNextPage={todays.hasNextPage}
+            isFetchingNextPage={todays.isFetchingNextPage}
+            isError={todays.isFetchNextPageError}
+            onLoadMore={() => void todays.fetchNextPage()}
+          />
         </div>
       </section>
     </div>

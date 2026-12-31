@@ -97,6 +97,8 @@ class FakeQuery {
     private readonly rows: Row[],
     private readonly filters: Filter[] = [],
     private readonly orders: OrderDescriptor[] = [],
+    private readonly limitValue?: number,
+    private readonly offsetValue: number = 0,
   ) {}
 
   where(
@@ -106,6 +108,8 @@ class FakeQuery {
       this.rows,
       [...this.filters, normalizeFilter(filter)],
       this.orders,
+      this.limitValue,
+      this.offsetValue,
     );
   }
 
@@ -116,7 +120,39 @@ class FakeQuery {
   ): FakeQuery {
     const list = Array.isArray(spec) ? spec : [spec];
     const orders = list.map((fn) => fn(fieldProxy()));
-    return new FakeQuery(this.rows, this.filters, orders);
+    return new FakeQuery(
+      this.rows,
+      this.filters,
+      orders,
+      this.limitValue,
+      this.offsetValue,
+    );
+  }
+
+  limit(count: number): FakeQuery {
+    return new FakeQuery(
+      this.rows,
+      this.filters,
+      this.orders,
+      count,
+      this.offsetValue,
+    );
+  }
+
+  offset(count: number): FakeQuery {
+    return new FakeQuery(
+      this.rows,
+      this.filters,
+      this.orders,
+      this.limitValue,
+      count,
+    );
+  }
+
+  async aggregate<T extends Record<string, number>>(
+    spec: (aggregate: { count: () => number }) => T,
+  ): Promise<T> {
+    return spec({ count: () => this.matching().length });
   }
 
   private matching(): Row[] {
@@ -141,7 +177,14 @@ class FakeQuery {
   }
 
   async all(): Promise<Row[]> {
-    return this.matching().map((row) => ({ ...row }));
+    const rows = this.matching();
+    const end =
+      this.limitValue === undefined
+        ? undefined
+        : this.offsetValue + this.limitValue;
+    return rows
+      .slice(this.offsetValue, end)
+      .map((row) => ({ ...row }));
   }
 
   async first(filter?: Row): Promise<Row | null> {
@@ -399,16 +442,41 @@ describe('Pickups exceptions and confirmation (e2e)', () => {
       .set(as(tokens.official))
       .expect(200);
 
-    const ids = (response.body as Row[]).map((pickup) => pickup.id);
+    const body = response.body as { items: Row[]; total: number };
+    const ids = body.items.map((pickup) => pickup.id);
     expect(ids).toContain(1);
     expect(ids).not.toContain(9);
+    expect(body.total).toBe(7);
 
     const filtered = await request(app.getHttpServer())
       .get(`/api/v1/pickups?from=${today}&to=${today}&status=SCHEDULED`)
       .set(as(tokens.collector))
       .expect(200);
 
-    expect((filtered.body as Row[]).map((pickup) => pickup.id)).toEqual([4]);
+    const filteredBody = filtered.body as { items: Row[]; total: number };
+    expect(filteredBody.items.map((pickup) => pickup.id)).toEqual([4]);
+    expect(filteredBody.total).toBe(1);
+
+    const firstPage = await request(app.getHttpServer())
+      .get('/api/v1/pickups?limit=3&offset=0')
+      .set(as(tokens.official))
+      .expect(200);
+    const secondPage = await request(app.getHttpServer())
+      .get('/api/v1/pickups?limit=3&offset=3')
+      .set(as(tokens.official))
+      .expect(200);
+
+    const firstBody = firstPage.body as { items: Row[]; total: number };
+    const secondBody = secondPage.body as { items: Row[]; total: number };
+    expect(firstBody.items).toHaveLength(3);
+    expect(secondBody.items).toHaveLength(3);
+    expect(firstBody.total).toBe(7);
+    expect(secondBody.total).toBe(7);
+    const pagedIds = [
+      ...firstBody.items.map((pickup) => pickup.id),
+      ...secondBody.items.map((pickup) => pickup.id),
+    ];
+    expect(new Set(pagedIds).size).toBe(6);
   });
 
   it('moves a pickup keeping originalDate, sets changed and reason, bumps updatedAt', async () => {

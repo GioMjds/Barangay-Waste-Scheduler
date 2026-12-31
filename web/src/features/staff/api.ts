@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api } from '@/shared/lib/api-client';
 
 export interface StaffStreet {
@@ -67,12 +67,21 @@ export const rulesQuery = queryOptions({
   queryFn: () => api<StaffRule[]>('/v1/rules'),
 });
 
-export const pickupsQuery = (params: {
+export interface StaffPickupPage {
+  items: StaffPickup[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export const PICKUPS_PAGE_SIZE = 20;
+
+export const pickupsInfiniteQuery = (params: {
   from?: string;
   to?: string;
   status?: string;
 }) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: [
       'staff',
       'pickups',
@@ -80,13 +89,20 @@ export const pickupsQuery = (params: {
       params.to ?? '',
       params.status ?? '',
     ],
-    queryFn: () => {
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => {
       const search = new URLSearchParams();
       if (params.from) search.set('from', params.from);
       if (params.to) search.set('to', params.to);
       if (params.status) search.set('status', params.status);
-      const qs = search.toString();
-      return api<StaffPickup[]>(`/v1/pickups${qs ? `?${qs}` : ''}`);
+      search.set('limit', String(PICKUPS_PAGE_SIZE));
+      search.set('offset', String(pageParam));
+      return api<StaffPickupPage>(`/v1/pickups?${search.toString()}`);
+    },
+    getNextPageParam: (lastPage) => {
+      if (lastPage.items.length === 0) return undefined;
+      const nextOffset = lastPage.offset + lastPage.items.length;
+      return nextOffset < lastPage.total ? nextOffset : undefined;
     },
   });
 

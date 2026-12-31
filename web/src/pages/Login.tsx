@@ -19,7 +19,15 @@ export function LoginPage() {
   const loginMutation = useMutation({
     mutationFn: () => login(email, password),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      queryClient.removeQueries({ queryKey: ["staff"] });
+      try {
+        await queryClient.invalidateQueries(
+          { queryKey: ["auth", "me"] },
+          { throwOnError: true },
+        );
+      } catch {
+        return;
+      }
       const from = (location.state as { from?: unknown } | null)?.from;
       navigate(typeof from === "string" && from.startsWith("/staff") ? from : "/staff");
     },
@@ -31,7 +39,7 @@ export function LoginPage() {
     <div className="relative mx-auto w-full max-w-md pt-10 sm:pt-14">
       <div
         aria-hidden="true"
-        className="bg-dotgrid pointer-events-none absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_75%_70%_at_50%_20%,black,transparent)]"
+        className="bg-dotgrid pointer-events-none absolute inset-0 -z-10 mask-[radial-gradient(ellipse_75%_70%_at_50%_20%,black,transparent)]"
       />
 
       {isPending ? (

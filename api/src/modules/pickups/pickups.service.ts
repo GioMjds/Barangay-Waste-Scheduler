@@ -8,9 +8,11 @@ import {
 import { todayInManila } from '../../common/utils/schedule.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import {
+  pickupPageSchema,
   pickupResponseSchema,
   type ApplyExceptionsInput,
   type ListPickupsQuery,
+  type PickupPage,
   type PickupResponse,
   type UpdatePickupStatusInput,
 } from './pickups.schema.js';
@@ -23,13 +25,13 @@ export class PickupsService {
 
   async list(
     user: AuthUser,
-    { from, to, status }: ListPickupsQuery,
-  ): Promise<PickupResponse[]> {
+    { from, to, status, limit, offset }: ListPickupsQuery,
+  ): Promise<PickupPage> {
     const streets = await this.prisma.db.orm.public.Street.where({
       barangayId: user.barangayId,
     }).all();
 
-    if (streets.length === 0) return [];
+    if (streets.length === 0) return { items: [], total: 0, limit, offset };
 
     const streetIds = streets.map((street) => street.id);
 
@@ -41,14 +43,20 @@ export class PickupsService {
     if (to) query = query.where((pickup) => pickup.date.lte(to));
     if (status) query = query.where({ status });
 
-    const rows = await query
-      .orderBy([
-        (pickup) => pickup.date.asc(),
-        (pickup) => pickup.startTime.asc(),
-      ])
-      .all();
+    const [rows, { total }] = await Promise.all([
+      query
+        .orderBy([
+          (pickup) => pickup.date.asc(),
+          (pickup) => pickup.startTime.asc(),
+          (pickup) => pickup.id.asc(),
+        ])
+        .limit(limit)
+        .offset(offset)
+        .all(),
+      query.aggregate((aggregate) => ({ total: aggregate.count() })),
+    ]);
 
-    return pickupResponseSchema.array().parse(rows);
+    return pickupPageSchema.parse({ items: rows, total, limit, offset });
   }
 
   async applyExceptions(
