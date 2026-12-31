@@ -48,6 +48,7 @@ enum NotificationKind {
 model City {
   id        Int                @id @default(autoincrement())
   name      String
+  psgcCode  String?            @unique
   barangays Barangay[]
   createdAt temporal.CreatedAt
   updatedAt temporal.UpdatedAt
@@ -56,6 +57,9 @@ model City {
 model Barangay {
   id                Int                @id @default(autoincrement())
   name              String
+  psgcCode          String?            @unique
+  sourceUrl         String?
+  retrievedAt       DateTime?
   isDemo            Boolean            @default(false)
   cityId            Int
   city              City               @relation(fields: [cityId], references: [id], onDelete: Restrict)
@@ -66,6 +70,7 @@ model Barangay {
   scheduleUpdatedAt DateTime           @default(now()) @onCreate(now())
   users             User[]             @relation("BarangayUsers")
   streets           Street[]
+  auditLogs         AuditLog[]
   createdAt         temporal.CreatedAt
   updatedAt         temporal.UpdatedAt
 
@@ -77,20 +82,42 @@ model User {
   email             String             @unique
   passwordHash      String
   role              Role
+  active            Boolean            @default(true)
   barangayId        Int
   barangay          Barangay           @relation("BarangayUsers", fields: [barangayId], references: [id], onDelete: Restrict)
   primaryFor        Barangay?          @relation("PrimaryUser")
   backupFor         Barangay?          @relation("BackupUser")
   pushSubscriptions PushSubscription[]
   notifications     Notification[]
+  auditLogs         AuditLog[]
   createdAt         temporal.CreatedAt
   updatedAt         temporal.UpdatedAt
 }
 
-model Street {
-  id         Int                @id @default(autoincrement())
-  name       String
+model AuditLog {
+  id         Int       @id @default(autoincrement())
+  actorId    Int
+  actor      User      @relation(fields: [actorId], references: [id], onDelete: Restrict)
   barangayId Int
+  barangay   Barangay  @relation(fields: [barangayId], references: [id], onDelete: Restrict)
+  action     String
+  entityType String
+  entityId   Int?
+  summary    String?
+  createdAt  temporal.CreatedAt
+
+  @@index([barangayId, createdAt])
+}
+
+model Street {
+  id          Int                @id @default(autoincrement())
+  name        String
+  latitude    Float?
+  longitude   Float?
+  osmWayId    Int?
+  sourceUrl   String?
+  retrievedAt DateTime?
+  barangayId  Int
   barangay   Barangay           @relation(fields: [barangayId], references: [id], onDelete: Restrict)
   rules      ScheduleRule[]
   pickups    Pickup[]
@@ -109,6 +136,7 @@ model ScheduleRule {
   startTime   Time
   endTime     Time
   collectedBy CollectedBy
+  isSample    Boolean            @default(false)
   active      Boolean            @default(true)
   pickups     Pickup[]
   createdAt   temporal.CreatedAt

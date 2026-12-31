@@ -19,6 +19,7 @@ import { PublicModule } from './modules/public/public.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { RulesModule } from './modules/rules/rules.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { RulesModule } from './modules/rules/rules.module.js';
     ReportsModule,
     NotificationsModule,
     RulesModule,
+    AdminModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

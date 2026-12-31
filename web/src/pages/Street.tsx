@@ -1,13 +1,13 @@
-import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router';
 import {
   reportMissedPickup,
   streetPickupsQuery,
   type Pickup,
   type StreetPickups,
-} from "@/features/public/api";
-import { Icon } from "@/components/icons";
+} from '@/features/public/api';
+import { Icon } from '@/components/icons';
 import {
   Badge,
   Button,
@@ -17,8 +17,8 @@ import {
   Field,
   Skeleton,
   cx,
-} from "@/components/ui";
-import { apiErrorMessage } from "@/shared/lib/api-client";
+} from '@/components/ui';
+import { apiErrorMessage } from '@/shared/lib/api-client';
 import {
   daysUntil,
   formatCollectedBy,
@@ -29,7 +29,7 @@ import {
   relativeDayLabel,
   todayInManila,
   wasteMeta,
-} from "@/shared/lib/format";
+} from '@/shared/lib/format';
 
 function BackLink() {
   return (
@@ -46,14 +46,14 @@ function BackLink() {
 function pickupDateParts(value: string) {
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);
   return {
-    weekday: date.toLocaleDateString("en-PH", { weekday: "short" }),
-    day: date.toLocaleDateString("en-PH", { day: "numeric" }),
-    month: date.toLocaleDateString("en-PH", { month: "short" }),
+    weekday: date.toLocaleDateString('en-PH', { weekday: 'short' }),
+    day: date.toLocaleDateString('en-PH', { day: 'numeric' }),
+    month: date.toLocaleDateString('en-PH', { month: 'short' }),
   };
 }
 
 function PickupRow({ pickup }: { pickup: Pickup }) {
-  const cancelled = pickup.status === "CANCELLED";
+  const cancelled = pickup.status === 'CANCELLED';
   const meta = wasteMeta(pickup.wasteType);
   const parts = pickupDateParts(pickup.date);
   const diff = daysUntil(pickup.date);
@@ -62,14 +62,16 @@ function PickupRow({ pickup }: { pickup: Pickup }) {
     <li>
       <Card
         className={cx(
-          "flex gap-4 p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-lift sm:p-5",
-          cancelled && "opacity-70",
+          'flex gap-4 p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-lift sm:p-5',
+          cancelled && 'opacity-70',
         )}
       >
         <div
           className={cx(
-            "flex w-[4.25rem] shrink-0 flex-col items-center self-start rounded-2xl px-1 py-3 text-center",
-            cancelled ? "bg-stone-100 text-stone-400" : "bg-green-800/10 text-green-950",
+            'flex w-17 shrink-0 flex-col items-center self-start rounded-2xl px-1 py-3 text-center',
+            cancelled
+              ? 'bg-stone-100 text-stone-400'
+              : 'bg-green-800/10 text-green-950',
           )}
         >
           <span className="text-xs font-bold tracking-wide uppercase">
@@ -87,8 +89,8 @@ function PickupRow({ pickup }: { pickup: Pickup }) {
           <div className="flex flex-wrap items-center gap-2">
             <p
               className={cx(
-                "font-bold text-stone-900",
-                cancelled && "text-stone-400 line-through",
+                'font-bold text-stone-900',
+                cancelled && 'text-stone-400 line-through',
               )}
             >
               {formatDate(pickup.date)}
@@ -111,8 +113,10 @@ function PickupRow({ pickup }: { pickup: Pickup }) {
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <span
               className={cx(
-                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset",
-                cancelled ? "bg-stone-100 text-stone-500 ring-stone-300" : meta.badgeClass,
+                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset',
+                cancelled
+                  ? 'bg-stone-100 text-stone-500 ring-stone-300'
+                  : meta.badgeClass,
               )}
             >
               <Icon name={meta.icon} className="h-3.5 w-3.5" />
@@ -130,12 +134,12 @@ function PickupRow({ pickup }: { pickup: Pickup }) {
 
           {pickup.reason ? (
             <p
-              role={cancelled ? undefined : "note"}
+              role={cancelled ? undefined : 'note'}
               className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200"
             >
               <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                {cancelled ? "Cancelled" : "Reason"}: {pickup.reason}
+                {cancelled ? 'Cancelled' : 'Reason'}: {pickup.reason}
               </span>
             </p>
           ) : null}
@@ -146,7 +150,7 @@ function PickupRow({ pickup }: { pickup: Pickup }) {
 }
 
 function ReportMissedForm({ pickup }: { pickup: Pickup }) {
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState('');
   const [done, setDone] = useState(false);
   const meta = wasteMeta(pickup.wasteType);
 
@@ -165,10 +169,12 @@ function ReportMissedForm({ pickup }: { pickup: Pickup }) {
           <Icon name="check" className="h-5 w-5" />
         </span>
         <div>
-          <p className="font-bold text-emerald-950">Report received — thank you.</p>
+          <p className="font-bold text-emerald-950">
+            Report received — thank you.
+          </p>
           <p className="text-sm text-emerald-900/80">
-            Barangay staff will check on this pickup. Reporting does not
-            change the schedule by itself.
+            Barangay staff will check on this pickup. Reporting does not change
+            the schedule by itself.
           </p>
         </div>
       </div>
@@ -205,7 +211,7 @@ function ReportMissedForm({ pickup }: { pickup: Pickup }) {
           <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
           {apiErrorMessage(
             reportMutation.error,
-            "Could not send this report. Please try again.",
+            'Could not send this report. Please try again.',
           )}
         </p>
       ) : null}
@@ -217,7 +223,7 @@ function ReportMissedForm({ pickup }: { pickup: Pickup }) {
         className="self-start"
       >
         <Icon name="flag" className="h-4 w-4" />
-        {reportMutation.isPending ? "Sending report…" : "Report missed pickup"}
+        {reportMutation.isPending ? 'Sending report…' : 'Report missed pickup'}
       </Button>
       <span className="sr-only">
         {meta.label} pickup on {formatDate(pickup.date)}
@@ -231,7 +237,7 @@ function NextPickupHero({ pickup }: { pickup: Pickup }) {
   return (
     <section
       aria-label="Next pickup"
-      className="relative overflow-hidden rounded-[2rem] bg-green-950 p-6 text-white shadow-lift sm:p-7"
+      className="relative overflow-hidden rounded-4xl bg-green-950 p-6 text-white shadow-lift sm:p-7"
     >
       <div
         aria-hidden="true"
@@ -239,13 +245,13 @@ function NextPickupHero({ pickup }: { pickup: Pickup }) {
       />
       <Icon
         name="truck"
-        className="pointer-events-none absolute -right-4 -bottom-6 h-36 w-36 rotate-[-6deg] text-white/10"
+        className="pointer-events-none absolute -right-4 -bottom-6 h-36 w-36 rotate-6 text-white/10"
       />
       <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <span
             className={cx(
-              "grid h-16 w-16 shrink-0 place-items-center rounded-3xl shadow-card ring-4 ring-white/15",
+              'grid h-16 w-16 shrink-0 place-items-center rounded-3xl shadow-card ring-4 ring-white/15',
               meta.tileClass,
             )}
           >
@@ -307,7 +313,7 @@ function NextPickupHero({ pickup }: { pickup: Pickup }) {
 function StreetContent({ data }: { data: StreetPickups }) {
   const today = todayInManila();
   const nextPickup =
-    data.pickups.find((pickup) => pickup.status !== "CANCELLED") ?? null;
+    data.pickups.find((pickup) => pickup.status !== 'CANCELLED') ?? null;
   const recent = data.recentPickups ?? [];
 
   return (
@@ -391,9 +397,9 @@ function StreetContent({ data }: { data: StreetPickups }) {
             </ul>
             <p className="mt-4 flex items-start gap-2 text-sm text-stone-500">
               <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0" />
-              Please have segregated waste ready before the start of the
-              window. Schedules can change — the barangay posts a reason
-              whenever a pickup is moved or cancelled.
+              Please have segregated waste ready before the start of the window.
+              Schedules can change — the barangay posts a reason whenever a
+              pickup is moved or cancelled.
             </p>
           </section>
         </>
@@ -402,14 +408,17 @@ function StreetContent({ data }: { data: StreetPickups }) {
       {recent.length > 0 ? (
         <section aria-labelledby="recent-heading">
           <div className="flex items-center gap-2.5">
-            <h2 id="recent-heading" className="text-xl font-bold tracking-tight">
+            <h2
+              id="recent-heading"
+              className="text-xl font-bold tracking-tight"
+            >
               Missed a recent pickup?
             </h2>
             <Badge tone="amber">{recent.length}</Badge>
           </div>
           <p className="mt-1 text-sm text-stone-600 sm:text-base">
-            These pickups are still within the reporting window — up to 48
-            hours after the collection window. One open report per pickup.
+            These pickups are still within the reporting window — up to 48 hours
+            after the collection window. One open report per pickup.
           </p>
           <ul className="mt-3 flex flex-col gap-3">
             {recent.map((pickup) => {
@@ -420,7 +429,7 @@ function StreetContent({ data }: { data: StreetPickups }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={cx(
-                          "grid h-10 w-10 place-items-center rounded-xl",
+                          'grid h-10 w-10 place-items-center rounded-xl',
                           meta.tileClass,
                         )}
                       >
@@ -428,7 +437,7 @@ function StreetContent({ data }: { data: StreetPickups }) {
                       </span>
                       <div className="min-w-0">
                         <p className="font-bold">
-                          {formatWasteType(pickup.wasteType)} ·{" "}
+                          {formatWasteType(pickup.wasteType)} ·{' '}
                           {formatDate(pickup.date)}
                         </p>
                         <p className="inline-flex items-center gap-1.5 text-sm text-stone-500 tabular-nums">
@@ -461,7 +470,7 @@ function StreetSkeleton() {
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-4 w-72 max-w-full" />
       </div>
-      <Skeleton className="h-44 w-full rounded-[2rem]" />
+      <Skeleton className="h-44 w-full rounded-4xl" />
       <Skeleton className="h-28 w-full" />
       <Skeleton className="h-28 w-full" />
       <Skeleton className="h-28 w-full" />

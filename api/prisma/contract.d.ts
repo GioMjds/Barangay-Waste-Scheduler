@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a7575f8db3ffa70d2f1a1c9312c62d09f66176d9ce8b5b23a0380579daa2d9db'>;
+  StorageHashBase<'840ce088092afb73f918ae73d9dadcff4f07ff281978e81f3293cb97b8d44e3b'>;
 export type ExecutionHash =
-  ExecutionHashBase<'c9e0fbd71161562a7d5ec0aa6aa9c0765a98ef25634c51e328435918b5e2b5a3'>;
+  ExecutionHashBase<'8bd270c7821b6c1ff11b02f000c30c76122661108a7450a9f3fab3bcf0efb67d'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -416,6 +416,19 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_AuditLog = {
+    action: FieldOutputTypes['public']['AuditLog']['action'];
+    actorId: FieldOutputTypes['public']['AuditLog']['actorId'];
+    barangayId: FieldOutputTypes['public']['AuditLog']['barangayId'];
+    createdAt: FieldOutputTypes['public']['AuditLog']['createdAt'];
+    entityId: FieldOutputTypes['public']['AuditLog']['entityId'];
+    entityType: FieldOutputTypes['public']['AuditLog']['entityType'];
+    id: FieldOutputTypes['public']['AuditLog']['id'];
+    summary: FieldOutputTypes['public']['AuditLog']['summary'];
+    actor: public_User;
+    barangay: public_Barangay;
+    readonly [RelationKeys]?: 'actor' | 'barangay';
+  };
   export type public_Barangay = {
     backupUserId: FieldOutputTypes['public']['Barangay']['backupUserId'];
     cityId: FieldOutputTypes['public']['Barangay']['cityId'];
@@ -424,19 +437,25 @@ export namespace Models {
     isDemo: FieldOutputTypes['public']['Barangay']['isDemo'];
     name: FieldOutputTypes['public']['Barangay']['name'];
     primaryUserId: FieldOutputTypes['public']['Barangay']['primaryUserId'];
+    psgcCode: FieldOutputTypes['public']['Barangay']['psgcCode'];
+    retrievedAt: FieldOutputTypes['public']['Barangay']['retrievedAt'];
     scheduleUpdatedAt: FieldOutputTypes['public']['Barangay']['scheduleUpdatedAt'];
+    sourceUrl: FieldOutputTypes['public']['Barangay']['sourceUrl'];
     updatedAt: FieldOutputTypes['public']['Barangay']['updatedAt'];
+    auditLogs: public_AuditLog[];
     backupUser: public_User | null;
     city: public_City;
     primaryUser: public_User | null;
     streets: public_Street[];
     users: public_User[];
-    readonly [RelationKeys]?: 'backupUser' | 'city' | 'primaryUser' | 'streets' | 'users';
+    readonly [RelationKeys]?:
+      'auditLogs' | 'backupUser' | 'city' | 'primaryUser' | 'streets' | 'users';
   };
   export type public_City = {
     createdAt: FieldOutputTypes['public']['City']['createdAt'];
     id: FieldOutputTypes['public']['City']['id'];
     name: FieldOutputTypes['public']['City']['name'];
+    psgcCode: FieldOutputTypes['public']['City']['psgcCode'];
     updatedAt: FieldOutputTypes['public']['City']['updatedAt'];
     barangays: public_Barangay[];
     readonly [RelationKeys]?: 'barangays';
@@ -500,6 +519,7 @@ export namespace Models {
     createdAt: FieldOutputTypes['public']['ScheduleRule']['createdAt'];
     endTime: FieldOutputTypes['public']['ScheduleRule']['endTime'];
     id: FieldOutputTypes['public']['ScheduleRule']['id'];
+    isSample: FieldOutputTypes['public']['ScheduleRule']['isSample'];
     startTime: FieldOutputTypes['public']['ScheduleRule']['startTime'];
     streetId: FieldOutputTypes['public']['ScheduleRule']['streetId'];
     updatedAt: FieldOutputTypes['public']['ScheduleRule']['updatedAt'];
@@ -513,7 +533,12 @@ export namespace Models {
     barangayId: FieldOutputTypes['public']['Street']['barangayId'];
     createdAt: FieldOutputTypes['public']['Street']['createdAt'];
     id: FieldOutputTypes['public']['Street']['id'];
+    latitude: FieldOutputTypes['public']['Street']['latitude'];
+    longitude: FieldOutputTypes['public']['Street']['longitude'];
     name: FieldOutputTypes['public']['Street']['name'];
+    osmWayId: FieldOutputTypes['public']['Street']['osmWayId'];
+    retrievedAt: FieldOutputTypes['public']['Street']['retrievedAt'];
+    sourceUrl: FieldOutputTypes['public']['Street']['sourceUrl'];
     updatedAt: FieldOutputTypes['public']['Street']['updatedAt'];
     barangay: public_Barangay;
     pickups: public_Pickup[];
@@ -521,6 +546,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'barangay' | 'pickups' | 'rules';
   };
   export type public_User = {
+    active: FieldOutputTypes['public']['User']['active'];
     barangayId: FieldOutputTypes['public']['User']['barangayId'];
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
     email: FieldOutputTypes['public']['User']['email'];
@@ -528,18 +554,20 @@ export namespace Models {
     passwordHash: FieldOutputTypes['public']['User']['passwordHash'];
     role: FieldOutputTypes['public']['User']['role'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
+    auditLogs: public_AuditLog[];
     backupFor: public_Barangay | null;
     barangay: public_Barangay;
     notifications: public_Notification[];
     primaryFor: public_Barangay | null;
     pushSubscriptions: public_PushSubscription[];
     readonly [RelationKeys]?:
-      'backupFor' | 'barangay' | 'notifications' | 'primaryFor' | 'pushSubscriptions';
+      'auditLogs' | 'backupFor' | 'barangay' | 'notifications' | 'primaryFor' | 'pushSubscriptions';
   };
 }
 
 export declare const models: {
   public: {
+    AuditLog: Models.public_AuditLog;
     Barangay: Models.public_Barangay;
     City: Models.public_City;
     MissedReport: Models.public_MissedReport;
@@ -570,6 +598,111 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly AuditLog: {
+              columns: {
+                readonly action: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly actorId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly barangayId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly entityId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly entityType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly summary: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'AuditLog_actorId_idx_a58f6b4b';
+                  readonly prefix: 'AuditLog_actorId_idx';
+                  readonly columns: readonly ['actorId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'AuditLog_barangayId_createdAt_idx_fadb1947';
+                  readonly prefix: 'AuditLog_barangayId_createdAt_idx';
+                  readonly columns: readonly ['barangayId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'AuditLog_barangayId_idx_c6200f7b';
+                  readonly prefix: 'AuditLog_barangayId_idx';
+                  readonly columns: readonly ['barangayId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'AuditLog';
+                    readonly columns: readonly ['actorId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'AuditLog';
+                    readonly columns: readonly ['barangayId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Barangay';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly Barangay: {
               columns: {
                 readonly backupUserId: {
@@ -623,12 +756,31 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly psgcCode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly retrievedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
                 readonly scheduleUpdatedAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: false;
                   readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
                   readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly sourceUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly updatedAt: {
@@ -644,6 +796,7 @@ type ContractBase = Omit<
                 { readonly columns: readonly ['backupUserId'] },
                 { readonly columns: readonly ['cityId', 'name'] },
                 { readonly columns: readonly ['primaryUserId'] },
+                { readonly columns: readonly ['psgcCode'] },
               ];
               indexes: readonly [
                 {
@@ -717,6 +870,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly psgcCode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly updatedAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -726,7 +885,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['psgcCode'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
             };
@@ -1172,6 +1331,16 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly isSample: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
                 readonly startTime: {
                   readonly dataType: 'pg/time';
                   readonly codecId: 'pg/time-string@1';
@@ -1254,10 +1423,41 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly latitude: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly longitude: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly name: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly osmWayId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly retrievedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly sourceUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly updatedAt: {
@@ -1295,6 +1495,16 @@ type ContractBase = Omit<
             };
             readonly User: {
               columns: {
+                readonly active: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
                 readonly barangayId: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -1412,6 +1622,7 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly AuditLog: { readonly namespace: 'public' & NamespaceId; readonly model: 'AuditLog' };
     readonly Barangay: { readonly namespace: 'public' & NamespaceId; readonly model: 'Barangay' };
     readonly City: { readonly namespace: 'public' & NamespaceId; readonly model: 'City' };
     readonly MissedReport: {
@@ -1438,6 +1649,83 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly AuditLog: {
+            readonly fields: {
+              readonly action: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly barangayId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly entityId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly entityType: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly summary: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly barangay: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Barangay';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['barangayId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'AuditLog';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly action: { readonly column: 'action' };
+                readonly actorId: { readonly column: 'actorId' };
+                readonly barangayId: { readonly column: 'barangayId' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly entityId: { readonly column: 'entityId' };
+                readonly entityType: { readonly column: 'entityType' };
+                readonly id: { readonly column: 'id' };
+                readonly summary: { readonly column: 'summary' };
+              };
+            };
+          };
           readonly Barangay: {
             readonly fields: {
               readonly backupUserId: {
@@ -1472,6 +1760,18 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly psgcCode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly retrievedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly scheduleUpdatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1479,6 +1779,10 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly typeParams: { readonly precision: 3 };
                 };
+              };
+              readonly sourceUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly updatedAt: {
                 readonly nullable: false;
@@ -1490,6 +1794,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly auditLogs: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'AuditLog';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['barangayId'];
+                };
+              };
               readonly backupUser: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
@@ -1548,7 +1863,10 @@ type ContractBase = Omit<
                 readonly isDemo: { readonly column: 'isDemo' };
                 readonly name: { readonly column: 'name' };
                 readonly primaryUserId: { readonly column: 'primaryUserId' };
+                readonly psgcCode: { readonly column: 'psgcCode' };
+                readonly retrievedAt: { readonly column: 'retrievedAt' };
                 readonly scheduleUpdatedAt: { readonly column: 'scheduleUpdatedAt' };
+                readonly sourceUrl: { readonly column: 'sourceUrl' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
@@ -1569,6 +1887,10 @@ type ContractBase = Omit<
               };
               readonly name: {
                 readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly psgcCode: {
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly updatedAt: {
@@ -1600,6 +1922,7 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
+                readonly psgcCode: { readonly column: 'psgcCode' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
@@ -1963,6 +2286,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly isSample: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly startTime: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/time-string@1' };
@@ -2023,6 +2350,7 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly endTime: { readonly column: 'endTime' };
                 readonly id: { readonly column: 'id' };
+                readonly isSample: { readonly column: 'isSample' };
                 readonly startTime: { readonly column: 'startTime' };
                 readonly streetId: { readonly column: 'streetId' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
@@ -2049,8 +2377,32 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly latitude: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly longitude: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
               readonly name: {
                 readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly osmWayId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly retrievedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly sourceUrl: {
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly updatedAt: {
@@ -2105,13 +2457,22 @@ type ContractBase = Omit<
                 readonly barangayId: { readonly column: 'barangayId' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
+                readonly latitude: { readonly column: 'latitude' };
+                readonly longitude: { readonly column: 'longitude' };
                 readonly name: { readonly column: 'name' };
+                readonly osmWayId: { readonly column: 'osmWayId' };
+                readonly retrievedAt: { readonly column: 'retrievedAt' };
+                readonly sourceUrl: { readonly column: 'sourceUrl' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
           readonly User: {
             readonly fields: {
+              readonly active: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly barangayId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -2150,6 +2511,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly auditLogs: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'AuditLog';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
               readonly backupFor: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2213,6 +2585,7 @@ type ContractBase = Omit<
               readonly table: 'User';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly active: { readonly column: 'active' };
                 readonly barangayId: { readonly column: 'barangayId' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly email: { readonly column: 'email' };
@@ -2337,6 +2710,18 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'AuditLog';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: {
             readonly id: 'timestampNow';

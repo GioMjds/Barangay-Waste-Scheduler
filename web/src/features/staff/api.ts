@@ -163,3 +163,38 @@ export function applyException(input: {
 export function resolveReport(id: number): Promise<unknown> {
   return api(`/v1/reports/${id}/resolve`, { method: 'PATCH' });
 }
+
+export interface AdminAuditQuery {
+  from?: string;
+  to?: string;
+  action?: string;
+}
+
+export const adminAuditQuery = queryOptions({
+  queryKey: ['staff', 'admin', 'audit'],
+  queryFn: () => api<AdminAuditQuery[]>('/v1/admin/audit'),
+});
+
+export interface AdminSchedulePreviewVariables {
+  from: string;
+  to: string;
+}
+
+export const adminSchedulePreviewQuery = queryOptions({
+  queryKey: ['staff', 'admin', 'schedule', 'preview'],
+  queryFn: () => api<{ date: string; count: number }[]>('/v1/admin/schedule/preview'),
+});
+
+export interface RangeExceptionsInput {
+  pickupIds: number[];
+  action: 'MOVE' | 'CANCEL';
+  newDate?: string;
+  reason: string;
+}
+
+export function applyRangeExceptions(input: RangeExceptionsInput): Promise<StaffPickup[]> {
+  return api<StaffPickup[]>('/v1/admin/pickups/range-exceptions', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}

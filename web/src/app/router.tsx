@@ -6,9 +6,11 @@ import { LoginPage } from '@/pages/Login';
 import { TodayPage } from '@/pages/staff/Today';
 import { RulesPage } from '@/pages/staff/Rules';
 import { ReportsPage } from '@/pages/staff/Reports';
+import { SchedulePage } from '@/pages/staff/Schedule';
+import { HistoryPage } from '@/pages/staff/History';
+import { NotificationsPage } from '@/pages/staff/Notifications';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RootLayout } from './RootLayout';
-import { NotificationsPage } from '@/pages/staff/Notifications';
 
 export const router = createBrowserRouter([
   {
@@ -39,6 +41,22 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute roles={['OFFICIAL']}>
             <ReportsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'staff/schedule',
+        element: (
+          <ProtectedRoute roles={['OFFICIAL']}>
+            <SchedulePage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'staff/history',
+        element: (
+          <ProtectedRoute roles={['OFFICIAL']}>
+            <HistoryPage />
           </ProtectedRoute>
         ),
       },

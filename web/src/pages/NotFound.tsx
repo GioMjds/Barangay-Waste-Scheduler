@@ -7,7 +7,7 @@ export function NotFoundPage() {
     <div className="relative mx-auto w-full max-w-md pt-14 sm:pt-20">
       <div
         aria-hidden="true"
-        className="bg-dotgrid pointer-events-none absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_75%_70%_at_50%_20%,black,transparent)]"
+        className="bg-dotgrid pointer-events-none absolute inset-0 -z-10 mask-[radial-gradient(ellipse_75%_70%_at_50%_20%,black,transparent)]"
       />
       <Card className="p-6 text-center shadow-lift sm:p-8">
         <span className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-amber-100 text-amber-800 ring-1 ring-amber-300/60">

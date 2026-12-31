@@ -103,6 +103,8 @@ export function StaffNav() {
             <>
               <NavLink to="/staff/rules" className={navLinkClass} {...linkProps("sliders", "Rules")} />
               <NavLink to="/staff/reports" className={navLinkClass} {...linkProps("file", "Reports")} />
+              <NavLink to="/staff/schedule" className={navLinkClass} {...linkProps("calendar", "Schedule")} />
+              <NavLink to="/staff/history" className={navLinkClass} {...linkProps("alert", "History")} />
             </>
           ) : null}
           <NavLink

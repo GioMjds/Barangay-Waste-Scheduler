@@ -45,7 +45,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       id: payload.sub,
     }).first();
 
-    if (!user) {
+    if (!user || user.active === false) {
       throw new UnauthorizedException();
     }
 

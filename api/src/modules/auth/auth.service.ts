@@ -15,7 +15,11 @@ export class AuthService {
   async login(input: LoginInput): Promise<LoginResult> {
     const email = input.email.trim().toLowerCase();
     const user = await this.prisma.db.orm.public.User.where({ email }).first();
-    if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
+    if (
+      !user ||
+      user.active === false ||
+      !(await bcrypt.compare(input.password, user.passwordHash))
+    ) {
       throw new UnauthorizedException('Invalid email or password.');
     }
 

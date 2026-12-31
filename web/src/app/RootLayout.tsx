@@ -87,6 +87,18 @@ function Shell() {
               Residents need no account to check a schedule
             </span>
           </p>
+          <p className="text-xs text-green-200/70">
+            Street names and locations:{" "}
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+              className="underline decoration-green-300/50 underline-offset-2 hover:text-white"
+            >
+              © OpenStreetMap contributors
+            </a>{" "}
+            (ODbL)
+          </p>
         </div>
       </footer>
     </div>
